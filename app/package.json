@@ -1,0 +1,48 @@
+{
+  "name": "quitanda",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:ui": "vite --host 127.0.0.1",
+    "dev:api": "wrangler dev --port 8787 --assets ./public",
+    "db:local": "wrangler d1 migrations apply quitanda --local",
+    "db:remote": "node scripts/check-deploy.mjs && wrangler d1 migrations apply quitanda --remote",
+    "build": "tsc -b && tsc -p tsconfig.worker.json && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "deploy": "node scripts/check-deploy.mjs && npm run build && wrangler deploy",
+    "lint": "oxlint",
+    "format": "prettier --write src worker shared tests scripts *.ts *.json *.jsonc *.html",
+    "format:check": "prettier --check src worker shared tests scripts *.ts *.json *.jsonc *.html",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "lucide-react": "^1.59.0",
+    "motion": "^14.3.0",
+    "pdfjs-dist": "^6.4.299",
+    "react": "^19.2.8",
+    "react-aria-components": "^1.22.1",
+    "react-dom": "^19.2.8",
+    "react-pluggy-connect": "^2.12.0",
+    "react-router": "^7.18.4",
+    "recharts": "^3.10.1",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261019.1",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "oxlint": "^1.81.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0",
+    "wrangler": "^4.151.2"
+  }
+}

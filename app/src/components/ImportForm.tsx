@@ -1,0 +1,271 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Upload, FileDown } from 'lucide-react'
+import { categories } from '../../shared/types'
+import {
+  existingImportIdentities,
+  identifyImportRows,
+  importIdentity,
+} from '../../shared/importIdentity'
+import { parseCsv, type ImportEntry } from '../lib/csv'
+import { download, money } from '../lib/money'
+import { useApp } from '../state/useApp'
+import { useBanca } from '../state/bancaContext'
+import { Modal } from './ui/Modal'
+import { Button } from './ui/Button'
+import { FormError } from './ui/Forms'
+
+export function ImportForm({ onClose }: { onClose: () => void }) {
+  const { mutate, notify, data } = useApp()
+  const { banca } = useBanca()
+  const [rows, setRows] = useState<ImportEntry[]>([])
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [filename, setFilename] = useState('')
+  const existing = useMemo(
+    () => new Set(existingImportIdentities(data!.entries).map((row) => row.identity)),
+    [data],
+  )
+  const duplicates = new Set(
+    rows.flatMap((row, index) =>
+      existing.has(importIdentity(row, row.occurrence ?? 1)) ? [index] : [],
+    ),
+  )
+  const available = rows.flatMap((_, index) => (duplicates.has(index) ? [] : [index]))
+  const selectedCount = available.filter((index) => selected.has(index)).length
+  const activeRead = useRef<AbortController | null>(null)
+  useEffect(() => () => activeRead.current?.abort(), [])
+  const read = async (file?: File) => {
+    activeRead.current?.abort()
+    const request = new AbortController()
+    activeRead.current = request
+    setError('')
+    setRows([])
+    setSelected(new Set())
+    setFilename('')
+    if (!file) return
+    const isPdf = /\.pdf$/i.test(file.name)
+    if (!isPdf && !/\.csv$/i.test(file.name)) {
+      setError('Escolha um extrato PDF do Nubank ou um arquivo CSV.')
+      return
+    }
+    if (file.size > (isPdf ? 5_000_000 : 512_000)) {
+      setError(isPdf ? 'Use um PDF com até 5 MB e 30 páginas.' : 'Use um CSV com até 500 KB.')
+      return
+    }
+    setReading(true)
+    try {
+      const parsed = isPdf
+        ? await (await import('../lib/import/pdf')).readPdfStatement(file, request.signal)
+        : parseCsv(await file.text())
+      const hash = [
+        ...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
+      ]
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('')
+      if (request.signal.aborted) return
+      const identified = identifyImportRows(parsed).map((row) => ({
+        ...row,
+        sourceKey: `${hash}:${row.sourceKey}`,
+      }))
+      setRows(identified)
+      setSelected(
+        new Set(
+          identified.flatMap((row, index) =>
+            existing.has(importIdentity(row, row.occurrence)) ? [] : [index],
+          ),
+        ),
+      )
+      setFilename(file.name)
+    } catch (error) {
+      if (!request.signal.aborted) setError((error as Error).message)
+    } finally {
+      if (!request.signal.aborted) setReading(false)
+    }
+  }
+  const update = (index: number, patch: Partial<ImportEntry>) =>
+    setRows((previous) =>
+      previous.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+    )
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await mutate<{ imported: number; total: number }>('/import', 'POST', {
+        entries: rows.filter((_, index) => selected.has(index) && !duplicates.has(index)),
+      })
+      notify(
+        `${result.imported} lançamento(s) importado(s). ${result.total - result.imported} já estavam importados.`,
+      )
+      onClose()
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Importar extrato" onClose={onClose} wide>
+      <div className="form-stack">
+        <p className="muted">
+          Use um extrato de conta do Nubank em PDF ou um CSV no modelo da Quitanda. O arquivo é lido
+          no seu navegador; somente os lançamentos que você confirmar são enviados ao servidor.
+        </p>
+        <Button
+          onPress={() =>
+            download(
+              'modelo-quitanda.csv',
+              'data;descricao;valor;categoria;tipo\n2026-10-01;Salário;3500,00;Salário;receita\n2026-10-02;Mercado;-150,00;Mercado;gasto\n',
+              'text/csv;charset=utf-8',
+            )
+          }
+        >
+          <FileDown size={16} />
+          Baixar modelo CSV
+        </Button>
+        <label className="upload-zone">
+          <Upload size={24} />
+          <strong>
+            {reading
+              ? 'Lendo e conferindo o extrato…'
+              : filename || 'Escolha seu extrato PDF ou CSV'}
+          </strong>
+          <span>PDF Nubank: até 5 MB · CSV: até 500 KB · 500 lançamentos</span>
+          <input
+            type="file"
+            aria-label="Arquivo do extrato"
+            accept=".csv,text/csv,.pdf,application/pdf"
+            disabled={busy}
+            onChange={(event) => void read(event.target.files?.[0])}
+          />
+        </label>
+        {reading && (
+          <p role="status" className="muted text-sm">
+            Conferindo o arquivo. Nada será salvo antes da sua confirmação.
+          </p>
+        )}
+        {rows.length > 0 && (
+          <>
+            <p>
+              <strong>
+                {selectedCount} de {rows.length} lançamento(s)
+              </strong>{' '}
+              para {banca === 'minha' ? 'Minha banca (privados)' : 'Nossa banca (compartilhados)'}.
+              Revise os tipos e as categorias. Desmarque transferências que você não quer
+              contabilizar.
+            </p>
+            {duplicates.size > 0 && (
+              <p role="status" className="info-banner">
+                {duplicates.size === rows.length
+                  ? 'Todos os lançamentos deste extrato já estão na banca.'
+                  : `${duplicates.size} lançamento(s) já estão na banca. Somente os novos serão acrescentados.`}
+              </p>
+            )}
+            <div className="table-scroll import-preview">
+              <table>
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="Selecionar todos os lançamentos"
+                        checked={
+                          available.length > 0 && available.every((index) => selected.has(index))
+                        }
+                        disabled={!available.length}
+                        onChange={(event) =>
+                          setSelected(event.target.checked ? new Set(available) : new Set())
+                        }
+                      />
+                    </th>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th>Tipo</th>
+                    <th>Categoria</th>
+                    <th>Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, index) => (
+                    <tr
+                      key={index}
+                      style={{ opacity: selected.has(index) && !duplicates.has(index) ? 1 : 0.5 }}
+                    >
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Importar lançamento ${index + 1}`}
+                          checked={selected.has(index) && !duplicates.has(index)}
+                          disabled={duplicates.has(index)}
+                          onChange={(event) =>
+                            setSelected((previous) => {
+                              const next = new Set(previous)
+                              if (event.target.checked) next.add(index)
+                              else next.delete(index)
+                              return next
+                            })
+                          }
+                        />
+                      </td>
+                      <td>{row.date.split('-').reverse().join('/')}</td>
+                      <td>
+                        {row.description}
+                        {duplicates.has(index) && (
+                          <small className="block text-ink-green">Já importado</small>
+                        )}
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Tipo do lançamento ${index + 1}`}
+                          value={row.kind}
+                          onChange={(event) =>
+                            update(index, { kind: event.target.value as ImportEntry['kind'] })
+                          }
+                        >
+                          <option value="expense">Gasto</option>
+                          <option value="income">Receita</option>
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Categoria do lançamento ${index + 1}`}
+                          value={row.category}
+                          onChange={(event) => update(index, { category: event.target.value })}
+                        >
+                          {categories.map((category) => (
+                            <option key={category}>{category}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>{money(row.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted text-xs">
+              Um extrato atualizado acrescenta apenas os lançamentos novos nesta banca, preservando
+              as categorias já ajustadas. Pagamentos de fatura importados não alteram
+              automaticamente o saldo devedor dos cartões cadastrados. Nesse caso, atualize o saldo
+              em Editar cartão, sem registrar o mesmo gasto novamente.
+            </p>
+          </>
+        )}
+        <FormError message={error} />
+        <div className="form-actions">
+          <Button onPress={onClose} isDisabled={busy}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            isDisabled={!selectedCount || busy || reading}
+            onPress={() => void submit()}
+          >
+            {busy ? 'Importando…' : `Importar ${selectedCount || ''} lançamento(s)`}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

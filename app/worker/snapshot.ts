@@ -1,0 +1,56 @@
+import type {
+  Bill,
+  CreditCard,
+  Entry,
+  Session,
+  Scope,
+  Settings,
+  Snapshot,
+  CategoryLimit,
+} from '../shared/types'
+import { calculatePlan, calculateSummary, todayInManaus } from './finance'
+import { scopeInfo, type ScopeInfo } from './scope'
+export const defaultSettings: Settings = {
+  budget: 0,
+  debt_budget: 0,
+  opening_balance: 0,
+  monthly_income: 0,
+  strategy: 'avalanche',
+}
+export interface FinancialRecords {
+  entries: Entry[]
+  bills: Bill[]
+  cards: CreditCard[]
+  settings: Settings
+  categoryLimits: CategoryLimit[]
+  bankBalance?: { amount: number; updatedAt: string } | null
+}
+/** The application service depends on records, independently of D1 or HTTP. */
+export interface FinanceReader {
+  load(info: ScopeInfo, month: string): Promise<FinancialRecords>
+}
+export async function getSnapshot(
+  reader: FinanceReader,
+  session: Session,
+  scope: Scope,
+  month: string,
+): Promise<Snapshot> {
+  const records = await reader.load(scopeInfo(session, scope), month)
+  const today = todayInManaus()
+  return {
+    ...session,
+    scope,
+    month,
+    today,
+    ...records,
+    summary: calculateSummary(
+      records.entries,
+      records.bills,
+      records.settings,
+      month,
+      today,
+      records.bankBalance?.amount,
+    ),
+    plan: calculatePlan(records.cards, records.settings, month),
+  }
+}

@@ -1,0 +1,636 @@
+.prototype-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.prototype-settings-grid .section-stack {
+  gap: 16px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-default);
+  padding: 12px 0;
+}
+.settings-row > div {
+  min-width: 0;
+  flex: 1;
+}
+.settings-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.settings-status {
+  color: var(--text-green);
+  background: var(--brand-green-soft);
+  border-radius: 99px;
+  padding: 3px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.settings-no-connection {
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 12px 0;
+}
+.settings-text-action {
+  font-size: 13px;
+  color: var(--text-green);
+}
+.settings-connections > .settings-text-action {
+  margin-top: 10px;
+}
+.prototype-settings-grid section > .settings-row:last-of-type {
+  margin-bottom: 12px;
+}
+.prototype-switch {
+  display: block;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  background: var(--surface-pressed);
+  border-radius: 99px;
+  padding: 2px;
+  position: relative;
+}
+.prototype-switch::after {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface-card);
+  box-shadow: 0 1px 2px #0002;
+}
+.prototype-switch.checked {
+  background: var(--brand-green);
+}
+.prototype-switch.checked::after {
+  margin-left: auto;
+}
+.settings-appearance {
+  display: flex;
+  padding: 2px;
+  background: var(--surface-pressed);
+  border-radius: 8px;
+  margin-top: 10px;
+}
+.settings-appearance > button {
+  flex: 1;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.settings-appearance > button[aria-pressed='true'] {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px #0001;
+  font-weight: 600;
+}
+.settings-account-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prototype-app .chat-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  overflow: visible;
+  min-height: 520px;
+  height: calc(100dvh - 134px);
+}
+.prototype-app .chat-messages {
+  padding: 0 0 24px 40px;
+  gap: 20px;
+}
+.prototype-app .chat-message {
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.prototype-app .chat-message.user {
+  background: var(--brand-green);
+  color: var(--text-on-brand);
+  border-radius: 18px 18px 4px 18px;
+  padding: 11px 14px;
+}
+.prototype-app .chat-message.assistant {
+  position: relative;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+}
+.prototype-app .chat-message.assistant > img {
+  position: absolute;
+  left: -40px;
+  top: 2px;
+}
+.prototype-app .chat-composer {
+  margin: 0;
+  background: var(--surface-card);
+  border-radius: 15px;
+  min-height: 50px;
+  padding: 8px 10px;
+  align-items: center;
+  box-shadow: 0 2px 5px #0001;
+}
+.prototype-app .chat-composer textarea {
+  padding: 3px 0;
+  min-height: 24px;
+  line-height: 24px;
+  background: transparent;
+  outline: 0;
+  font-size: 14px;
+}
+.prototype-app .chat-composer button {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.chat-scope {
+  background: var(--brand-green-soft);
+  color: var(--text-green);
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 5px;
+  font-weight: 600;
+  flex: none;
+}
+.chat-prompt-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.chat-prompt-options > button {
+  font-size: 12px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-card);
+  border-radius: 99px;
+  padding: 6px 12px;
+}
+.prototype-app .chat-privacy {
+  padding: 14px 0 0;
+  font-size: 12px;
+}
+.mobile-spending-summary,
+.mobile-spending-suggestions,
+.mobile-spending-tools {
+  display: none;
+}
+.mobile-debt-summary {
+  display: none;
+}
+.app-menu {
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #0002;
+  min-width: 230px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 6px;
+  z-index: 70;
+}
+.app-menu [role='menu'] {
+  outline: 0;
+}
+.app-menu [role='menuitem'] {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 6px;
+  outline: 0;
+  cursor: pointer;
+}
+.app-menu [role='menuitem'][data-focused] {
+  background: var(--brand-green-soft);
+  color: var(--text-green);
+}
+.app-menu [role='separator'] {
+  border-top: 1px solid var(--border-default);
+  margin: 5px;
+}
+.account-menu-heading {
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--border-default);
+  margin-bottom: 5px;
+}
+.account-menu-heading strong {
+  font-size: 13px;
+  font-weight: 650;
+  display: block;
+}
+.account-menu-heading small {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.prototype-app .chat-message.assistant > span {
+  position: absolute;
+  left: -40px;
+  top: 2px;
+}
+@media (max-width: 1020px) {
+  .prototype-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .prototype-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prototype-app .mobile-header {
+    padding: 16px 16px 0;
+    min-height: 48px;
+    border: 0;
+    position: static;
+  }
+  .prototype-app .mobile-header .banca-switch {
+    width: 216px;
+  }
+  .prototype-app .mobile-header .mobile-account {
+    width: 34px;
+    height: 34px;
+    color: white;
+    background: var(--brand-green);
+    padding: 0;
+  }
+  .prototype-app .mobile-nav {
+    padding-top: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .prototype-app .mobile-nav a.active {
+    background: none;
+  }
+  .prototype-app .mobile-nav a {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .route-inicio .page-header {
+    display: none;
+  }
+  .route-inicio .hero-hoje {
+    min-height: 134px;
+    padding: 16px 18px;
+  }
+  .route-inicio .hero-hoje .hero-amount strong {
+    font-size: 40px;
+  }
+  .route-inicio .hero-note {
+    font-size: 12px;
+    max-width: 260px;
+    margin-top: 0;
+  }
+  .route-inicio .hero-chips,
+  .route-inicio .hero-leaf,
+  .route-inicio .hero-fruit-3 {
+    display: none;
+  }
+  .route-inicio .overview-debt .debt-headline {
+    position: absolute;
+    right: 16px;
+    top: 14px;
+    margin: 0;
+  }
+  .route-inicio .overview-debt {
+    position: relative;
+    min-height: 100px;
+    padding: 16px;
+  }
+  .route-inicio .overview-debt .debt-headline strong {
+    font-size: 13px;
+  }
+  .route-inicio .overview-debt .debt-headline > span {
+    font-size: 13px;
+  }
+  .route-inicio .overview-debt .debt-date {
+    background: transparent;
+    padding: 0;
+    margin-top: 0;
+  }
+  .route-inicio .overview-debt .debt-date strong {
+    font-size: 22px;
+  }
+  .route-inicio .overview-debt .debt-date small {
+    display: none;
+  }
+  .route-inicio .overview-debt .debt-track {
+    margin-top: 38px;
+    margin-bottom: 0;
+    height: 6px;
+  }
+  .route-inicio .overview-debt .debt-date {
+    position: absolute;
+    top: 34px;
+  }
+  .route-inicio .overview-debt .debt-milestone,
+  .route-inicio .overview-debt .card-header button {
+    display: none;
+  }
+  .route-inicio .overview-bills .bill-list li:nth-child(n + 3),
+  .route-inicio .overview-bills .bill-description small,
+  .route-inicio .bill-date small,
+  .route-inicio .pay-bill,
+  .route-inicio .overview-spending {
+    display: none;
+  }
+  .route-inicio .overview-bills .bill-date {
+    min-height: 40px;
+    height: 40px;
+  }
+  .route-inicio .overview-bills .mt-auto {
+    display: none;
+  }
+  .route-inicio .tips-content > time,
+  .route-inicio .tips-content > ul,
+  .route-inicio .tips-table {
+    display: none;
+  }
+  .route-inicio .tips-content h2 {
+    font-size: 16px;
+    margin-top: 0;
+  }
+  .route-inicio .overview-tips {
+    min-height: 120px;
+  }
+  .route-inicio .tips-content {
+    padding: 8px 16px 16px;
+  }
+  .route-inicio .overview-grid {
+    gap: 14px;
+  }
+  .route-inicio .overview-debt > :not(.mobile-debt-summary) {
+    display: none;
+  }
+  .route-inicio .overview-debt .mobile-debt-summary {
+    display: block;
+  }
+  .mobile-debt-summary header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .mobile-debt-summary header strong {
+    color: var(--text-green);
+    font-size: 13px;
+  }
+  .mobile-debt-summary h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .mobile-debt-summary .progress-track {
+    height: 6px;
+    margin-top: 8px;
+  }
+  .route-inicio .overview-bills {
+    min-height: 0;
+    padding: 16px;
+  }
+  .route-inicio .overview-bills > div:first-child > button {
+    display: none;
+  }
+  .route-inicio .overview-bills .mt-auto {
+    margin-top: 6px;
+  }
+  .route-inicio .overview-bills .bill-list li {
+    padding: 6px 0;
+  }
+  .route-inicio .overview-bills .bill-list li > strong {
+    font-size: 14px;
+  }
+  .route-inicio .overview-bills .bill-list li:first-child .bill-date {
+    background: var(--brand-orange-soft);
+    color: var(--text-orange);
+  }
+  .route-inicio .overview-bills > button {
+    margin-top: 4px;
+    font-size: 12px;
+    padding: 4px 0;
+  }
+  .route-inicio .hero-fruit-2 {
+    right: -12px;
+    top: 70px;
+  }
+  .route-gastos .page-header {
+    position: relative;
+    padding-top: 28px;
+  }
+  .route-gastos .page-header h1,
+  .route-cartoes .page-header h1,
+  .route-conversar .page-header h1,
+  .route-plano .page-header h1,
+  .route-projecao .page-header h1 {
+    font-size: 30px;
+  }
+  .route-gastos .page-header p {
+    display: none;
+  }
+  .route-gastos .page-header-actions {
+    position: absolute;
+    top: -8px;
+    right: 0;
+    width: auto;
+  }
+  .route-gastos .page-header-actions > button:first-child {
+    display: none;
+  }
+  .route-gastos .page-header-actions > button:last-child {
+    background: transparent;
+    color: var(--text-green);
+    padding: 0;
+  }
+  .spending-page > .spending-toolbar {
+    display: none;
+  }
+  .mobile-spending-summary {
+    display: block;
+    border: 1px solid var(--border-default);
+    border-radius: 16px;
+    background: var(--surface-card);
+    padding: 14px 16px;
+  }
+  .mobile-spending-summary > header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .mobile-spending-summary > header span,
+  .mobile-spending-summary p {
+    color: var(--text-orange);
+  }
+  .mobile-spending-summary .progress-track {
+    height: 7px;
+    margin: 6px 0;
+  }
+  .mobile-spending-summary .progress-track > span {
+    background: var(--brand-orange-strong);
+  }
+  .mobile-spending-summary p {
+    font-size: 12px;
+  }
+  .mobile-spending-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mobile-spending-suggestions:empty {
+    display: none;
+  }
+  .mobile-spending-suggestions > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--brand-green-soft);
+    font-size: 14px;
+  }
+  .spending-page .spending-ledger {
+    min-height: 270px;
+    padding: 12px 16px;
+  }
+  .spending-page .spending-day > header {
+    padding: 0;
+  }
+  .spending-page .spending-day > header > span {
+    display: none;
+  }
+  .spending-page .spending-row {
+    padding: 10px 0;
+  }
+  .spending-page .spending-row .spending-category-icon {
+    display: none;
+  }
+  .spending-page .spending-description > strong {
+    font-size: 14px;
+  }
+  .spending-page .spending-meta {
+    font-size: 12px;
+  }
+  .spending-page .spending-amount {
+    font-size: 14px;
+    width: 100px;
+  }
+  .spending-page .spending-row-action {
+    inset: 0;
+    width: 100%;
+    transform: none;
+    border: 0;
+    opacity: 0;
+    pointer-events: auto;
+  }
+  .spending-page .spending-row-action:focus-visible {
+    opacity: 1;
+    background: var(--surface-hover);
+  }
+  .spending-page .spending-row:hover .spending-row-action,
+  .spending-page .spending-row:focus-within .spending-row-action {
+    opacity: 0;
+  }
+  .spending-page .spending-pending-row,
+  .spending-page .spending-limits {
+    display: none;
+  }
+  .mobile-spending-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 0;
+  }
+  .prototype-app .chat-panel {
+    height: calc(100dvh - 185px);
+    min-height: 500px;
+  }
+  .prototype-app .chat-messages {
+    padding-left: 0;
+  }
+  .prototype-app .chat-message.assistant > img {
+    display: none;
+  }
+  .prototype-app .chat-message.assistant > span {
+    display: none;
+  }
+  .prototype-app .chat-message {
+    font-size: 14px;
+  }
+  .prototype-app .chat-composer {
+    min-height: 48px;
+  }
+  .prototype-app .chat-scope,
+  .prototype-app .chat-prompt-options {
+    display: none;
+  }
+  .prototype-app .chat-composer textarea {
+    font-size: 14px;
+  }
+  .route-conversar .page-content {
+    height: calc(100dvh - 74px);
+    min-height: 0;
+    padding-bottom: 16px;
+    gap: 16px;
+  }
+  .route-conversar .page-header {
+    position: relative;
+    padding-top: 28px;
+    flex: none;
+  }
+  .route-conversar .page-header > div > p {
+    display: none;
+  }
+  .route-conversar .page-header-actions {
+    position: absolute;
+    top: -8px;
+    right: 0;
+    width: auto;
+  }
+  .route-conversar .page-header-actions > button {
+    background: transparent;
+    border: 0;
+    color: var(--text-green);
+    padding: 0;
+  }
+  .route-conversar .chat-panel {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+  }
+  .route-conversar .chat-messages {
+    min-height: 0;
+  }
+  .route-conversar .chat-privacy {
+    font-size: 10px;
+    padding-top: 8px;
+  }
+  .route-conversar .chat-welcome {
+    padding: 10px 0;
+  }
+  .route-conversar .chat-welcome h2 {
+    font-size: 20px;
+  }
+  .route-conversar .chat-welcome .chat-suggestions {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .route-conversar .chat-welcome .chat-suggestions button {
+    font-size: 12px;
+    padding: 10px;
+  }
+}

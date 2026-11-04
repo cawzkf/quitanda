@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowUp, Sparkles } from 'lucide-react'
+import type { ChatMessage, Scope } from '../../shared/types'
+import { PageHeader } from '../app/AppShell'
+import { useApp } from '../state/useApp'
+import { useBanca } from '../state/bancaContext'
+import { api } from '../lib/api'
+import { Button } from '../components/ui/Button'
+import { FormError } from '../components/ui/Forms'
+import { Logo } from '../components/Logo'
+
+export default function Chat() {
+  const { month } = useApp()
+  const { banca } = useBanca()
+  return <ChatSession key={`${banca}:${month}`} month={month} banca={banca} />
+}
+function ChatSession({ month, banca }: { month: string; banca: Scope }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const end = useRef<HTMLDivElement>(null)
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const request = new AbortController()
+    controller.current = request
+    api<ChatMessage[]>(`/messages?scope=${banca}&month=${month}`, 'GET', undefined, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setMessages(result)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setError(error.message)
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false)
+      })
+    return () => request.abort()
+  }, [banca, month])
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages, busy])
+  const send = async (content: string) => {
+    if (busy || !content.trim()) return
+    const request = controller.current
+    setBusy(true)
+    setError('')
+    try {
+      const next = await api<ChatMessage[]>(
+        `/messages?scope=${banca}&month=${month}`,
+        'POST',
+        { content: content.trim() },
+        request?.signal,
+      )
+      if (!request?.signal.aborted) {
+        setMessages((previous) => [...previous, ...next])
+        setInput('')
+      }
+    } catch (error) {
+      if (!request?.signal.aborted && (error as Error).name !== 'AbortError')
+        setError((error as Error).message)
+    } finally {
+      if (!request?.signal.aborted) setBusy(false)
+    }
+  }
+  return (
+    <>
+      <PageHeader
+        title="Conversar"
+        subtitle="Consulte seus registros, gastos e plano de quitação."
+        actions={
+          <Button
+            isDisabled={busy || loading}
+            onPress={async () => {
+              setError('')
+              setBusy(true)
+              try {
+                await api(`/messages?scope=${banca}`, 'DELETE')
+                setMessages([])
+              } catch (error) {
+                setError((error as Error).message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Nova conversa
+          </Button>
+        }
+      />
+      <section className="chat-panel">
+        <div className="chat-disclosure sr-only">
+          <Sparkles size={16} />
+          <p>
+            Assistente de consultas da Quitanda · respostas calculadas a partir dos seus registros.
+            Esta versão não usa IA generativa e não movimenta dinheiro.
+          </p>
+        </div>
+        <div className="chat-messages" aria-live="polite" aria-busy={busy || loading}>
+          {loading ? (
+            <p className="muted text-center">Carregando sua conversa…</p>
+          ) : !messages.length ? (
+            <div className="chat-welcome">
+              <span>
+                <Sparkles size={28} />
+              </span>
+              <h2>Vamos olhar sua banca juntos?</h2>
+              <p>
+                Posso consultar seu orçamento, os gastos e a simulação de quitação. Você também pode
+                perguntar por uma categoria ou um mês.
+              </p>
+              <div className="chat-suggestions">
+                {[
+                  'Quanto posso gastar por dia?',
+                  'Quais são meus maiores gastos?',
+                  'Como está meu plano de quitação?',
+                  'Quais contas vão vencer?',
+                ].map((question) => (
+                  <button key={question} disabled={busy} onClick={() => void send(question)}>
+                    {question}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((message) => (
+              <article key={message.id} className={`chat-message ${message.role}`}>
+                {message.role === 'assistant' && <Logo />}
+                <p>{message.content}</p>
+                <time className="sr-only">
+                  {new Date(message.created_at).toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    timeZone: 'America/Manaus',
+                  })}
+                </time>
+              </article>
+            ))
+          )}
+          {busy && (
+            <div className="chat-message assistant" role="status">
+              Consultando seus registros…
+            </div>
+          )}
+          <div ref={end} />
+        </div>
+        <FormError message={error} />
+        <div className="chat-prompt-options">
+          {[
+            'Qual cartão pagar primeiro?',
+            'Quanto ainda posso gastar este mês?',
+            'Onde estamos gastando mais?',
+          ].map((question) => (
+            <button key={question} disabled={busy || loading} onClick={() => void send(question)}>
+              {question}
+            </button>
+          ))}
+        </div>
+        <form
+          className="chat-composer"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault()
+            void send(input)
+          }}
+        >
+          <span className="chat-scope">{banca === 'nossa' ? 'Nossa banca' : 'Minha banca'}</span>
+          <textarea
+            aria-label="Sua mensagem"
+            placeholder="Pergunte sobre saldo, gastos, contas ou seu plano"
+            value={input}
+            maxLength={2000}
+            rows={1}
+            disabled={loading}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                void send(input)
+              }
+            }}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            aria-label="Enviar mensagem"
+            isDisabled={!input.trim() || busy || loading}
+          >
+            <ArrowUp size={20} />
+          </Button>
+        </form>
+        <p className="chat-privacy">
+          Respostas calculadas com seus registros. A conversa apenas consulta; não altera dados.
+        </p>
+      </section>
+    </>
+  )
+}

@@ -1,0 +1,623 @@
+﻿.entry-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  background: var(--bg-window);
+}
+.entry-content {
+  width: 560px;
+  max-width: 100%;
+}
+.entry-logo {
+  width: 56px;
+  height: 56px;
+  display: block;
+  margin: 0 auto 26px;
+}
+.entry-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  color: var(--text-secondary);
+}
+.entry-progress > span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--border-default);
+}
+.entry-progress > span.active {
+  width: 24px;
+  background: var(--brand-green);
+}
+.entry-progress > span.complete {
+  background: var(--brand-green);
+}
+.entry-progress small {
+  font-size: 12px;
+}
+.entry-heading {
+  text-align: center;
+  margin-bottom: 26px;
+}
+.entry-heading h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+.entry-heading p {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-secondary);
+}
+.entry-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.entry-option {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 15px;
+  text-align: left;
+  padding: 18px 20px;
+}
+.entry-option[aria-pressed='true'] {
+  background: var(--brand-green-soft);
+  border-color: var(--brand-green);
+  box-shadow: inset 0 0 0 0.5px var(--brand-green);
+}
+.entry-radio {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--text-secondary);
+  border-radius: 50%;
+  margin-top: 1px;
+  flex: none;
+}
+.entry-option[aria-pressed='true'] .entry-radio {
+  border: 5px solid var(--brand-green);
+}
+.entry-option-icon {
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--text-green);
+  background: var(--surface-card);
+}
+.entry-option strong {
+  font-size: 15px;
+  font-weight: 600;
+  display: block;
+  margin: 0 0 5px;
+}
+.entry-option strong small {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-green);
+  margin-left: 12px;
+}
+.entry-option p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+.entry-bottom-actions {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+}
+.entry-bottom-actions p {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.entry-bottom-actions svg,
+.entry-bottom-actions button {
+  flex: none;
+}
+.entry-account-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 22px;
+}
+.entry-account-links button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--text-green);
+  font-weight: 500;
+}
+.entry-account-links button:hover {
+  text-decoration: underline;
+}
+.entry-account-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 15px;
+  padding: 24px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.entry-account-card .form-actions > button {
+  width: 100%;
+  min-height: 38px;
+}
+.entry-account-card .field input {
+  min-height: 40px;
+}
+.entry-account-card .password-input {
+  display: flex;
+  position: relative;
+}
+.entry-account-card .password-input input {
+  padding-right: 44px;
+  width: 100%;
+}
+.entry-account-card .password-input > button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 34px;
+  height: 32px;
+  color: var(--text-secondary);
+}
+.entry-account-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 20px auto 0;
+  max-width: 460px;
+}
+.entry-account-footer > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-green);
+  font-size: 12px;
+  flex: none;
+}
+.entry-account-footer p {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.entry-account-footer p svg {
+  flex: none;
+}
+.entry-bank-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.entry-bank-info button {
+  min-height: 36px;
+}
+.invite-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+.modal:has(.invite-content) {
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  border-radius: 17px;
+  padding: 24px;
+}
+.modal:has(.invite-content) .modal-title {
+  margin-bottom: 14px;
+}
+.modal:has(.invite-content) .modal-title h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+.invite-intro {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 19px;
+  margin-bottom: 16px;
+}
+.invite-members {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.invite-members summary {
+  color: var(--text-secondary);
+}
+.invite-members ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 10px;
+}
+.invite-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.invite-members li > span:nth-child(2) {
+  flex: 1;
+}
+.invite-members li strong,
+.invite-members li small {
+  display: block;
+}
+.invite-members li small {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.invite-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.invite-divider::before,
+.invite-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-default);
+}
+.invite-content .invite-link {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.invite-content .invite-link .field {
+  flex: 1;
+  min-width: 0;
+}
+.invite-content .invite-link input {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+.invite-content .invite-link button {
+  height: 35px;
+  padding: 6px 10px;
+}
+.invite-content .invite-link .input-icon {
+  background: var(--bg-window);
+}
+.invite-validity {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 18px;
+  margin: 14px 0;
+}
+.invite-privacy {
+  background: var(--bg-window);
+  padding: 13px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  margin-bottom: 16px;
+}
+.invite-privacy > strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.invite-privacy p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 5px;
+}
+.invite-privacy svg {
+  color: var(--text-green);
+  flex: none;
+  margin-top: 2px;
+}
+.invite-privacy p:last-child svg {
+  color: var(--text-danger);
+}
+.invite-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.invite-bancas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 20px 0;
+}
+.invite-bancas > span {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+}
+.invite-bancas > span:last-child {
+  background: var(--brand-green-soft);
+  border-color: var(--brand-green);
+}
+.invite-bancas small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+.invite-bancas b {
+  color: var(--text-secondary);
+}
+.invite-content .form-actions {
+  justify-content: flex-end;
+}
+.invite-paste {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-green);
+  margin: 20px auto 0;
+}
+.incoming-invite {
+  max-width: 620px;
+  margin: auto;
+  padding: 48px 0;
+  text-align: center;
+}
+.incoming-invite > img {
+  margin: 0 auto 26px;
+}
+.incoming-invite h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.3;
+}
+.incoming-invite > p {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 22px;
+  margin: 8px 0 24px;
+}
+.incoming-invite-people {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 26px;
+}
+.incoming-invite-people span {
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--surface-card);
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: white;
+  font-size: 23px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.incoming-invite-people span + span {
+  background: var(--brand-orange-strong);
+  margin-left: -8px;
+}
+.incoming-invite .invite-privacy {
+  text-align: left;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  padding: 18px 22px;
+}
+.incoming-invite .form-stack {
+  text-align: left;
+}
+.incoming-invite .form-actions {
+  justify-content: flex-end;
+}
+.incoming-invite > small {
+  margin-top: 18px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  font-size: 12px;
+}
+.invite-back {
+  display: block;
+  color: var(--text-green);
+  font-size: 12px;
+  margin-top: 18px;
+}
+.incoming-invite-existing p {
+  margin-bottom: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .entry-page {
+    padding: 28px 20px 24px;
+    align-items: stretch;
+  }
+  .entry-content {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .entry-logo {
+    display: none;
+  }
+  .entry-progress {
+    justify-content: flex-start;
+    margin: 0 0 20px;
+  }
+  .entry-heading {
+    text-align: left;
+    margin-bottom: 18px;
+  }
+  .entry-heading h1 {
+    font-size: 28px;
+    line-height: 34px;
+    margin-bottom: 14px;
+  }
+  .entry-heading p {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .entry-options {
+    gap: 16px;
+  }
+  .entry-option {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    padding: 14px 16px;
+    gap: 0 10px;
+  }
+  .entry-option-icon {
+    display: none;
+  }
+  .entry-option > span:last-child {
+    display: contents;
+  }
+  .entry-option strong {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 16px;
+  }
+  .entry-option strong small {
+    font-size: 11px;
+    margin-left: 8px;
+  }
+  .entry-option p {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+  .entry-bottom-actions {
+    margin-top: auto;
+    padding-top: 40px;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .entry-bottom-actions p {
+    text-align: center;
+    font-size: 11px;
+  }
+  .entry-bottom-actions p svg {
+    display: none;
+  }
+  .entry-bottom-actions > button {
+    width: 100%;
+    min-height: 42px;
+  }
+  .entry-account-links {
+    margin-top: 18px;
+  }
+  .entry-account-card {
+    padding: 20px;
+    width: 100%;
+  }
+  .entry-account-card .entry-account-links {
+    flex-wrap: wrap;
+  }
+  .entry-account-footer {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 24px;
+  }
+  .entry-account-footer p {
+    font-size: 11px;
+  }
+  .modal:has(.invite-content) {
+    width: 100%;
+    padding: 20px;
+    max-height: calc(100dvh - 32px);
+  }
+  .modal:has(.invite-content) .modal-title h2 {
+    font-size: 18px;
+  }
+  .invite-content .invite-link {
+    flex-wrap: wrap;
+  }
+  .invite-content .invite-link .field {
+    flex-basis: 100%;
+  }
+  .invite-content .invite-link > button {
+    margin-left: auto;
+  }
+  .invite-privacy {
+    font-size: 12px;
+  }
+  .incoming-invite {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 12px 0 24px;
+    min-height: calc(100dvh - 160px);
+    text-align: left;
+  }
+  .incoming-invite > img,
+  .incoming-invite-people {
+    display: none;
+  }
+  .incoming-invite h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .incoming-invite .invite-privacy {
+    padding: 14px 16px;
+  }
+  .incoming-invite .form-stack {
+    margin-top: auto;
+  }
+  .incoming-invite .form-actions button {
+    width: 100%;
+    min-height: 42px;
+  }
+  .incoming-invite > small {
+    line-height: 18px;
+    align-items: flex-start;
+  }
+  .incoming-invite > small svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}

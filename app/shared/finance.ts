@@ -1,0 +1,153 @@
+import type { Bill, CreditCard, Entry, Plan, Settings, Summary } from './types'
+
+export function todayInManaus() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Manaus',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+export function addMonths(month: string, count: number) {
+  const date = new Date(`${month}-01T12:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + count)
+  return date.toISOString().slice(0, 7)
+}
+
+/** Amounts are integer centavos. Interest is rounded once per card per month. */
+export function calculatePlan(cards: CreditCard[], settings: Settings, month: string): Plan {
+  const active = cards
+    .filter((card) => card.debt > 0)
+    .sort((a, b) =>
+      settings.strategy === 'snowball'
+        ? a.debt - b.debt || b.monthly_rate - a.monthly_rate
+        : b.monthly_rate - a.monthly_rate || a.debt - b.debt,
+    )
+  const totalDebt = active.reduce((n, card) => n + card.debt, 0)
+  const initialDebt = cards.reduce((n, card) => n + card.initial_debt, 0)
+  const balances = Object.fromEntries(active.map((card) => [card.id, card.debt]))
+  const months: Plan['months'] = []
+  let totalInterest = 0
+  let totalPaid = 0
+  for (
+    let i = 1;
+    i <= 360 && Object.values(balances).some((value) => value > 0) && settings.debt_budget > 0;
+    i++
+  ) {
+    let interest = 0
+    for (const card of active) {
+      const charge = Math.round((balances[card.id] * card.monthly_rate) / 10000)
+      interest += charge
+      balances[card.id] += charge
+    }
+    if (interest >= settings.debt_budget) break
+    let available = settings.debt_budget
+    for (const card of active) {
+      const payment = Math.min(available, balances[card.id])
+      balances[card.id] -= payment
+      available -= payment
+    }
+    const payment = settings.debt_budget - available
+    const remaining = Object.values(balances).reduce((sum, value) => sum + value, 0)
+    totalInterest += interest
+    totalPaid += payment
+    months.push({
+      month: addMonths(month, i),
+      payment,
+      interest,
+      remaining,
+      balances: { ...balances },
+    })
+    if (!Number.isSafeInteger(remaining)) break
+  }
+  const feasible = totalDebt === 0 || (months.length > 0 && months.at(-1)!.remaining === 0)
+  return {
+    months,
+    totalDebt,
+    totalInterest,
+    totalPaid,
+    paidRatio: initialDebt ? Math.max(0, Math.min(1, (initialDebt - totalDebt) / initialDebt)) : 0,
+    feasible,
+    payoffDate: totalDebt && feasible ? months.at(-1)!.month : null,
+    order: active.map(({ id, name, debt, monthly_rate }) => ({ id, name, debt, monthly_rate })),
+  }
+}
+
+export function calculateSummary(
+  entries: Entry[],
+  bills: Bill[],
+  settings: Settings,
+  month: string,
+  today: string,
+  bankBalance?: number,
+): Summary {
+  const current = entries.filter((entry) => entry.date.startsWith(month) && entry.date <= today)
+  const income = current
+    .filter((entry) => entry.kind === 'income')
+    .reduce((n, entry) => n + entry.amount, 0)
+  const spent = current
+    .filter((entry) => entry.kind === 'expense' && entry.category !== 'Dívidas')
+    .reduce((n, entry) => n + entry.amount, 0)
+  const debtPaid = current
+    .filter((entry) => entry.kind === 'expense' && entry.category === 'Dívidas')
+    .reduce((n, entry) => n + entry.amount, 0)
+  const balance =
+    (bankBalance === undefined
+      ? settings.opening_balance
+      : bankBalance + (settings.manual_opening_balance ?? 0)) +
+    entries
+      .filter(
+        (entry) => entry.date <= today && (bankBalance === undefined || !entry.bank_account_id),
+      )
+      .reduce((n, entry) => n + (entry.kind === 'income' ? entry.amount : -entry.amount), 0)
+  const lastDay = new Date(`${addMonths(month, 1)}-01T12:00:00Z`)
+  lastDay.setUTCDate(0)
+  const totalDays = lastDay.getUTCDate()
+  const elapsed =
+    month < today.slice(0, 7) ? totalDays : month > today.slice(0, 7) ? 0 : Number(today.slice(-2))
+  const daysRemaining = Math.max(1, totalDays - elapsed + 1)
+  const reserved = bills
+    .filter((bill) => !bill.paid_entry_id && bill.due_date <= `${month}-${totalDays}`)
+    .reduce((n, bill) => n + bill.amount, 0)
+  const available = balance - reserved - Math.max(0, settings.debt_budget - debtPaid)
+  const budgetRemaining = settings.budget > 0 ? settings.budget - spent : available
+  const dailyAllowance = Math.max(
+    0,
+    Math.floor(Math.min(available, budgetRemaining) / daysRemaining),
+  )
+  const categoryTotals = new Map<string, number>()
+  current
+    .filter((entry) => entry.kind === 'expense' && entry.category !== 'Dívidas')
+    .forEach((entry) =>
+      categoryTotals.set(entry.category, (categoryTotals.get(entry.category) ?? 0) + entry.amount),
+    )
+  const projection: Summary['projection'] = []
+  let projectedBalance = balance
+  const projectedSpending = elapsed ? Math.round((spent / elapsed) * totalDays) : 0
+  const expectedSpending = settings.budget || projectedSpending
+  for (let i = 1; i <= 6; i++) {
+    projectedBalance += settings.monthly_income - expectedSpending - settings.debt_budget
+    projection.push({
+      month: addMonths(month, i),
+      income: settings.monthly_income,
+      spending: expectedSpending + settings.debt_budget,
+      balance: projectedBalance,
+    })
+  }
+  return {
+    balance,
+    income,
+    spent,
+    reserved,
+    available,
+    dailyAllowance,
+    daysRemaining,
+    monthRatio: elapsed / totalDays,
+    projectedSpending,
+    categories: [...categoryTotals]
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount),
+    projection,
+  }
+}

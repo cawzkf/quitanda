@@ -1,0 +1,26 @@
+.spending-new-mobile {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .spending-new-desktop {
+    display: none;
+  }
+  .spending-new-mobile {
+    display: inline;
+  }
+  .mobile-spending-suggestions .mobile-spending-suggestion-action {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--text-green);
+    min-height: 32px;
+  }
+  .mobile-spending-suggestion-action > button {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 7px;
+    background: var(--surface-card);
+  }
+}

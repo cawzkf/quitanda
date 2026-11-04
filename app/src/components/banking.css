@@ -1,0 +1,153 @@
+.bank-section-heading,
+.bank-connection-heading,
+.bank-connection-actions,
+.bank-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bank-section-heading {
+  justify-content: space-between;
+}
+.bank-section-heading h2 {
+  margin-bottom: 0;
+}
+.bank-sandbox {
+  display: inline-flex;
+  width: fit-content;
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: var(--brand-orange-soft);
+  color: var(--text-orange);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bank-detail-copy {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.bank-connections > .bank-detail-copy {
+  margin: 12px 0 18px;
+}
+.bank-setup-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  margin: 18px 0;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  background: var(--surface-hover);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.bank-setup-message > svg {
+  flex: 0 0 auto;
+  color: var(--text-green);
+  margin-top: 2px;
+}
+.bank-setup-message p {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+}
+.bank-connection {
+  border-bottom: 1px solid var(--border-default);
+  padding: 18px 0;
+}
+.bank-connection-heading {
+  flex-wrap: wrap;
+}
+.bank-connection-heading > div {
+  flex: 1;
+  min-width: 100px;
+  font-size: 13px;
+}
+.bank-connection-heading small,
+.bank-accounts small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.bank-connection-logo,
+.bank-connect-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--text-green);
+  background: var(--brand-green-soft);
+  flex: 0 0 auto;
+}
+.bank-connection-heading .settings-status {
+  white-space: normal;
+  text-align: right;
+  max-width: 160px;
+}
+.bank-connection-heading .bank-status-attention {
+  color: var(--text-orange);
+}
+.bank-accounts {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.bank-accounts li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  padding: 8px 0;
+}
+.bank-connection-actions {
+  flex-wrap: wrap;
+  margin-top: 14px;
+  gap: 10px 15px;
+}
+.bank-footer-actions {
+  flex-wrap: wrap;
+  margin-top: 20px;
+  gap: 16px;
+}
+.bank-connect-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.bank-connect-intro p {
+  margin: 0;
+}
+.bank-connect-icon {
+  width: 48px;
+  height: 48px;
+}
+.bank-consent-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: var(--brand-green-soft);
+  border-radius: 9px;
+  color: var(--text-green);
+  font-size: 13px;
+}
+.bank-consent-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.bank-connect-intro .form-actions {
+  margin-top: 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 480px) {
+  .bank-connection-heading .settings-status {
+    max-width: 100%;
+    text-align: left;
+    margin-left: 48px;
+  }
+}

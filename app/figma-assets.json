@@ -1,0 +1,102 @@
+[
+  {
+    "name": "imgIconSettings",
+    "url": "https://www.figma.com/api/mcp/asset/b28528fb-23ee-4b14-bdb1-1a1755863c03.svg",
+    "file": "icon-settings.svg"
+  },
+  {
+    "name": "imgIconSparkles",
+    "url": "https://www.figma.com/api/mcp/asset/670b6a10-617b-4583-9a6a-5b61a108bf6d.svg",
+    "file": "icon-sparkles.svg"
+  },
+  {
+    "name": "imgIconList",
+    "url": "https://www.figma.com/api/mcp/asset/d1ecc8d1-a346-441a-8244-0c428affae0e.svg",
+    "file": "icon-list.svg"
+  },
+  {
+    "name": "imgIconTrending",
+    "url": "https://www.figma.com/api/mcp/asset/beb9960f-a47a-44d2-b5de-bdaddce2a690.svg",
+    "file": "icon-trending.svg"
+  },
+  {
+    "name": "imgIconTarget",
+    "url": "https://www.figma.com/api/mcp/asset/65e86c5a-c3d9-456b-a99b-f7d7437e8abf.svg",
+    "file": "icon-target.svg"
+  },
+  {
+    "name": "imgIconCard",
+    "url": "https://www.figma.com/api/mcp/asset/82e28590-67a8-4b89-884d-8b25e7ece8f9.svg",
+    "file": "icon-card.svg"
+  },
+  {
+    "name": "imgIconDashboard",
+    "url": "https://www.figma.com/api/mcp/asset/98db24d9-79c5-4794-a5d0-48ff6ddcdf80.svg",
+    "file": "icon-dashboard.svg"
+  },
+  {
+    "name": "imgIconSearch",
+    "url": "https://www.figma.com/api/mcp/asset/12b0fb35-64f3-4f8e-b8a1-dfc7decb95ff.svg",
+    "file": "icon-search.svg"
+  },
+  {
+    "name": "imgTrafficLights",
+    "url": "https://www.figma.com/api/mcp/asset/b7f3397c-4a08-4894-9554-d9b6de2aa4fb.svg",
+    "file": "traffic-lights.svg"
+  },
+  {
+    "name": "imgLogo",
+    "url": "https://www.figma.com/api/mcp/asset/370cf77f-929f-4b45-a3ed-143b86539280.svg",
+    "file": "logo.svg"
+  },
+  {
+    "name": "imgFrame",
+    "url": "https://www.figma.com/api/mcp/asset/cd2c7e3b-4969-4126-aed5-af74627e3033.svg",
+    "file": "frame.svg"
+  },
+  {
+    "name": "imgFruit",
+    "url": "https://www.figma.com/api/mcp/asset/24e06c41-86ab-487a-a026-4bb34b420d2d.svg",
+    "file": "fruit.svg"
+  },
+  {
+    "name": "imgFruit1",
+    "url": "https://www.figma.com/api/mcp/asset/4ca3b1ae-d87c-4093-ae89-f19acfe42a47.svg",
+    "file": "fruit1.svg"
+  },
+  {
+    "name": "imgFruit2",
+    "url": "https://www.figma.com/api/mcp/asset/8d61679c-7e0d-4fd1-a37e-ae35af1059c3.svg",
+    "file": "fruit2.svg"
+  },
+  {
+    "name": "imgLeaf",
+    "url": "https://www.figma.com/api/mcp/asset/f8ffd2d6-eecc-4ceb-9c1e-0d7c5de19fd8.svg",
+    "file": "leaf.svg"
+  },
+  {
+    "name": "imgMilestoneInter",
+    "url": "https://www.figma.com/api/mcp/asset/0d8e217f-12c2-4ca5-822e-405aff593793.svg",
+    "file": "milestone-inter.svg"
+  },
+  {
+    "name": "imgFrame1",
+    "url": "https://www.figma.com/api/mcp/asset/e0edf654-1b64-4766-94a4-c597cc21115d.svg",
+    "file": "frame1.svg"
+  },
+  {
+    "name": "imgFrame2",
+    "url": "https://www.figma.com/api/mcp/asset/ee175389-7112-4db2-aa78-c4a5bf4eb1e1.svg",
+    "file": "frame2.svg"
+  },
+  {
+    "name": "imgFrame3",
+    "url": "https://www.figma.com/api/mcp/asset/71f8fe74-8f71-496e-9527-a8533038f4cf.svg",
+    "file": "frame3.svg"
+  },
+  {
+    "name": "imgFrame4",
+    "url": "https://www.figma.com/api/mcp/asset/f65d5c35-73d2-4162-b88a-9352ef47d6c2.svg",
+    "file": "frame4.svg"
+  }
+]

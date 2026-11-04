@@ -1,0 +1,169 @@
+import { timingSafeEqual } from 'node:crypto'
+import { type AuthorizedContext, type Env, json } from '../http'
+import { readBody, text } from '../validation'
+import { HttpError } from '../errors'
+import { rateLimit } from '../auth'
+import { PluggyError } from '../banking/pluggy'
+import {
+  checkItem,
+  configured,
+  ownedConnection,
+  pollConnections,
+  provider,
+  sandbox,
+  syncConnection,
+} from '../banking/service'
+
+export async function bankingRoutes(context: AuthorizedContext): Promise<Response | undefined> {
+  const { db, env, path, method, user, request } = context
+  if (!path.startsWith('/api/banking/')) return
+  try {
+    if (path === '/api/banking/status' && method === 'GET')
+      return json({ configured: configured(env), sandbox: sandbox(env), provider: 'pluggy' })
+    if (path === '/api/banking/connections' && method === 'GET') {
+      const connections = (
+        await db
+          .prepare(
+            'SELECT id,connector_name,status,last_synced_at FROM bank_connections WHERE owner_id=? AND disconnected_at IS NULL ORDER BY created_at',
+          )
+          .bind(user.id)
+          .all<{ id: string }>()
+      ).results
+      const accounts = (
+        await db
+          .prepare(
+            'SELECT a.id,a.connection_id,a.name,a.type,a.currency,a.balance,a.number_masked,NULL AS space_id FROM bank_accounts a JOIN bank_connections c ON c.id=a.connection_id WHERE a.owner_id=? AND c.disconnected_at IS NULL AND a.active=1',
+          )
+          .bind(user.id)
+          .all<{ connection_id: string }>()
+      ).results
+      return json({
+        connections: connections.map((row) => ({
+          ...row,
+          accounts: accounts.filter((account) => account.connection_id === row.id),
+        })),
+      })
+    }
+    if (path === '/api/banking/connect-token' && method === 'POST') {
+      const body = await readBody(request)
+      const connection =
+        body.connection_id === undefined
+          ? null
+          : await ownedConnection(db, text(body, 'connection_id', 128), user.id)
+      await rateLimit(db, `bank-token:${user.id}`, 10, 60)
+      const client = provider(env)
+      if (connection) checkItem(await client.getItem(connection.item_id), user.id, env)
+      const connectors = await client.listConnectors(sandbox(env))
+      if (!connectors.length)
+        throw new HttpError(503, 'Nenhuma instituição de Open Finance disponível neste ambiente.')
+      const token = await client.createConnectToken(user.id, connection?.item_id)
+      return json({
+        ...token,
+        sandbox: sandbox(env),
+        ...(connection ? { itemId: connection.item_id } : {}),
+        connectorIds: connectors.map((row) => row.id),
+      })
+    }
+    if (path === '/api/banking/connections' && method === 'POST') {
+      const body = await readBody(request)
+      const itemId = text(body, 'item_id', 128)
+      if (!/^[a-zA-Z0-9_-]+$/.test(itemId)) throw new HttpError(400, 'Conexão inválida.')
+      await rateLimit(db, `bank-claim:${user.id}`, 10, 60)
+      const item = await provider(env).getItem(itemId)
+      checkItem(item, user.id, env)
+      const existing = await db
+        .prepare('SELECT id,owner_id,disconnected_at FROM bank_connections WHERE item_id=?')
+        .bind(itemId)
+        .first<{ id: string; owner_id: string; disconnected_at: string | null }>()
+      if (existing && (existing.owner_id !== user.id || existing.disconnected_at))
+        throw new HttpError(409, 'Crie uma nova conexão pelo banco.')
+      const connectionId = existing?.id ?? crypto.randomUUID()
+      // Unique item_id plus the remote clientUserId prevent claiming another user's consent.
+      await db
+        .prepare(
+          'INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES (?,?,?,?,?) ON CONFLICT(item_id) DO NOTHING',
+        )
+        .bind(connectionId, user.id, itemId, item.connector.name.slice(0, 160), item.status)
+        .run()
+      const connection = await ownedConnection(db, connectionId, user.id)
+      return json({ id: connection.id, ...(await syncConnection(env, connection)) }, 201)
+    }
+    const match = path.match(/^\/api\/banking\/connections\/([^/]+)(\/sync)?$/)
+    if (match) {
+      const connection = await ownedConnection(db, match[1], user.id)
+      if (method === 'POST' && match[2]) {
+        await rateLimit(db, `bank-sync:${user.id}`, 6, 60)
+        return json(await syncConnection(env, connection))
+      }
+      if (method === 'DELETE' && !match[2]) {
+        // Fence sync before revoking the consent; an in-flight writer must finish first.
+        const lock = crypto.randomUUID()
+        const result = await db
+          .prepare(
+            'UPDATE bank_connections SET lock_token=?,lock_until=? WHERE id=? AND lock_until<? AND disconnected_at IS NULL',
+          )
+          .bind(lock, Date.now() + 60_000, connection.id, Date.now())
+          .run()
+        if (!result.meta.changes)
+          throw new HttpError(409, 'Aguarde a atualização terminar antes de desconectar.')
+        try {
+          try {
+            await provider(env).deleteItem(connection.item_id)
+          } catch (error) {
+            if (!(error instanceof PluggyError) || error.providerStatus !== 404) throw error
+          }
+          await db
+            .prepare(
+              "UPDATE bank_connections SET disconnected_at=?,status='DISCONNECTED' WHERE id=? AND lock_token=?",
+            )
+            .bind(new Date().toISOString(), connection.id, lock)
+            .run()
+          return json({ ok: true })
+        } finally {
+          await db
+            .prepare(
+              'UPDATE bank_connections SET lock_token=NULL,lock_until=0 WHERE id=? AND lock_token=?',
+            )
+            .bind(connection.id, lock)
+            .run()
+        }
+      }
+    }
+    throw new HttpError(404, 'Rota bancária não encontrada.')
+  } catch (error) {
+    if (error instanceof PluggyError) throw new HttpError(error.status, error.message)
+    throw error
+  }
+}
+
+/** Pluggy webhooks use a configured custom header, not an invented HMAC scheme. */
+export async function bankingWebhook(request: Request, env: Env, execution: ExecutionContext) {
+  if (request.method !== 'POST') throw new HttpError(405, 'Método não permitido.')
+  const secret = env.PLUGGY_WEBHOOK_SECRET
+  if (!secret || secret.length < 32) throw new HttpError(503, 'Webhook não configurado.')
+  const expected = new TextEncoder().encode(`Bearer ${secret}`)
+  const actual = new TextEncoder().encode(request.headers.get('authorization') ?? '')
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
+    throw new HttpError(401, 'Webhook não autorizado.')
+  const body = await readBody(request)
+  const event = text(body, 'event', 80)
+  const eventId = text(body, 'eventId', 128)
+  if (!/^(item|transactions)\/[a-z_]+$/.test(event)) return json({ accepted: true }, 202)
+  const itemId = text(body, 'itemId', 128)
+  if (!/^[a-zA-Z0-9_-]+$/.test(itemId)) throw new HttpError(400, 'Conexão inválida.')
+  // The event payload never supplies ownership, amounts, URLs or account data.
+  const connection = await env.DB.prepare(
+    'SELECT id FROM bank_connections WHERE item_id=? AND disconnected_at IS NULL',
+  )
+    .bind(itemId)
+    .first()
+  if (connection) {
+    const result = await env.DB.prepare(
+      'INSERT INTO bank_webhook_events(event_id,created_at) VALUES (?,?) ON CONFLICT(event_id) DO NOTHING',
+    )
+      .bind(eventId, Date.now())
+      .run()
+    if (result.meta.changes) execution.waitUntil(pollConnections(env, itemId))
+  }
+  return json({ accepted: true }, 202)
+}
