@@ -23,7 +23,7 @@ function Tips({ onBudget }: { onBudget: () => void }) {
       title: 'Dê um destino para cada real',
       tasks: [
         { done: data!.settings.budget > 0, label: 'Definir um orçamento mensal' },
-        { done: data!.entries.length > 0, label: 'Registrar receitas e gastos' },
+        { done: data!.hasEntries, label: 'Registrar receitas e gastos' },
         { done: data!.settings.debt_budget > 0, label: 'Separar uma reserva para quitar dívidas' },
       ],
       action: 'Ajustar orçamento',
@@ -35,7 +35,7 @@ function Tips({ onBudget }: { onBudget: () => void }) {
         { done: !!session!.space, label: 'Criar ou entrar na Nossa banca' },
         { done: session!.members.length > 1, label: 'Convidar a outra pessoa' },
         {
-          done: data!.entries.some((entry) => entry.space_id),
+          done: data!.scope === 'nossa' && data!.hasEntries,
           label: 'Registrar uma despesa compartilhada',
         },
       ],
@@ -182,7 +182,7 @@ export function VisaoGeral() {
           </>
         }
       />
-      {!data!.entries.length && !data!.settings.opening_balance && !data!.bankBalance && (
+      {!data!.hasEntries && !data!.settings.opening_balance && !data!.bankBalance && (
         <div className="setup-banner">
           <div>
             <strong>Sua banca começa pelos seus números.</strong>

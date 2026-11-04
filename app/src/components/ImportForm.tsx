@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, FileDown } from 'lucide-react'
 import { categories } from '../../shared/types'
-import {
-  existingImportIdentities,
-  identifyImportRows,
-  importIdentity,
-} from '../../shared/importIdentity'
+import { identifyImportRows, importIdentity } from '../../shared/importIdentity'
 import { parseCsv, type ImportEntry } from '../lib/csv'
 import { download, money } from '../lib/money'
 import { useApp } from '../state/useApp'
@@ -15,7 +11,7 @@ import { Button } from './ui/Button'
 import { FormError } from './ui/Forms'
 
 export function ImportForm({ onClose }: { onClose: () => void }) {
-  const { mutate, notify, data } = useApp()
+  const { mutate, notify, query } = useApp()
   const { banca } = useBanca()
   const [rows, setRows] = useState<ImportEntry[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -23,10 +19,7 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [reading, setReading] = useState(false)
   const [filename, setFilename] = useState('')
-  const existing = useMemo(
-    () => new Set(existingImportIdentities(data!.entries).map((row) => row.identity)),
-    [data],
-  )
+  const [existing, setExisting] = useState<Set<string>>(new Set())
   const duplicates = new Set(
     rows.flatMap((row, index) =>
       existing.has(importIdentity(row, row.occurrence ?? 1)) ? [index] : [],
@@ -69,11 +62,22 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
         ...row,
         sourceKey: `${hash}:${row.sourceKey}`,
       }))
+      const dates = identified.map((row) => row.date).sort()
+      const imported = new Set(
+        dates.length
+          ? await query<string[]>(
+              `/import/identities?from=${dates[0]}&to=${dates.at(-1)}`,
+              request.signal,
+            )
+          : [],
+      )
+      if (request.signal.aborted) return
+      setExisting(imported)
       setRows(identified)
       setSelected(
         new Set(
           identified.flatMap((row, index) =>
-            existing.has(importIdentity(row, row.occurrence)) ? [] : [index],
+            imported.has(importIdentity(row, row.occurrence)) ? [] : [index],
           ),
         ),
       )

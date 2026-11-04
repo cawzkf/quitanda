@@ -111,14 +111,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSnapshot(null)
     setMonth(localToday().slice(0, 7))
   }
+  const scoped = useCallback(
+    (path: string) => {
+      const url = new URL(path, 'https://quitanda.invalid')
+      url.searchParams.set('scope', banca)
+      url.searchParams.set('month', month)
+      return url.pathname + url.search
+    },
+    [banca, month],
+  )
   const mutate = async <T,>(path: string, method: string, body?: unknown) => {
-    const url = new URL(path, 'https://quitanda.invalid')
-    url.searchParams.set('scope', banca)
-    url.searchParams.set('month', month)
-    const result = await api<T>(url.pathname + url.search, method, body)
+    const result = await api<T>(scoped(path), method, body)
     await reload()
     return result
   }
+  const query = useCallback(
+    <T,>(path: string, signal?: AbortSignal) => api<T>(scoped(path), 'GET', undefined, signal),
+    [scoped],
+  )
   const data =
     snapshot &&
     snapshot.user.id === sessionId &&
@@ -142,6 +152,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         logout,
         refreshSession,
         mutate,
+        query,
         notice,
         notify,
       }}

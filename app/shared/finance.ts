@@ -74,6 +74,22 @@ export function calculatePlan(cards: CreditCard[], settings: Settings, month: st
   }
 }
 
+export type LedgerTotals = { net: number; manualNet: number }
+
+/** Net of entries up to today; manualNet skips entries already reflected in a bank balance. */
+export function ledgerTotals(entries: Entry[], today: string): LedgerTotals {
+  let net = 0
+  let manualNet = 0
+  for (const entry of entries) {
+    if (entry.date > today) continue
+    const signed = entry.kind === 'income' ? entry.amount : -entry.amount
+    net += signed
+    if (!entry.bank_account_id) manualNet += signed
+  }
+  return { net, manualNet }
+}
+
+/** Entries only need to cover the month when totals carry the full history. */
 export function calculateSummary(
   entries: Entry[],
   bills: Bill[],
@@ -81,6 +97,7 @@ export function calculateSummary(
   month: string,
   today: string,
   bankBalance?: number,
+  totals: LedgerTotals = ledgerTotals(entries, today),
 ): Summary {
   const current = entries.filter((entry) => entry.date.startsWith(month) && entry.date <= today)
   const income = current
@@ -93,14 +110,9 @@ export function calculateSummary(
     .filter((entry) => entry.kind === 'expense' && entry.category === 'Dívidas')
     .reduce((n, entry) => n + entry.amount, 0)
   const balance =
-    (bankBalance === undefined
-      ? settings.opening_balance
-      : bankBalance + (settings.manual_opening_balance ?? 0)) +
-    entries
-      .filter(
-        (entry) => entry.date <= today && (bankBalance === undefined || !entry.bank_account_id),
-      )
-      .reduce((n, entry) => n + (entry.kind === 'income' ? entry.amount : -entry.amount), 0)
+    bankBalance === undefined
+      ? settings.opening_balance + totals.net
+      : bankBalance + (settings.manual_opening_balance ?? 0) + totals.manualNet
   const lastDay = new Date(`${addMonths(month, 1)}-01T12:00:00Z`)
   lastDay.setUTCDate(0)
   const totalDays = lastDay.getUTCDate()

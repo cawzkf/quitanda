@@ -1,18 +1,25 @@
 import type { Bill, CreditCard, Entry, Settings, CategoryLimit } from '../../shared/types'
 import type { ScopeInfo } from '../scope'
+import { addMonths } from '../../shared/finance'
 import { defaultSettings, type FinanceReader, type FinancialRecords } from '../snapshot'
 export class D1FinanceRepository implements FinanceReader {
   constructor(privateDatabase: D1Database) {
     this.db = privateDatabase
   }
   private db: D1Database
-  async load(info: ScopeInfo, month: string): Promise<FinancialRecords> {
+  /** Loads one month of entries; the balance comes from SQL totals over the whole history. */
+  async load(info: ScopeInfo, month: string, today: string): Promise<FinancialRecords> {
     const results = await this.db.batch([
       this.db
         .prepare(
-          `SELECT r.*,u.name AS owner_name FROM entries r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bank_active=1 ORDER BY r.date DESC,r.created_at DESC`,
+          `SELECT r.*,u.name AS owner_name FROM entries r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bank_active=1 AND r.date>=? AND r.date<? ORDER BY r.date DESC,r.created_at DESC`,
         )
-        .bind(info.value),
+        .bind(info.value, `${month}-01`, `${addMonths(month, 1)}-01`),
+      this.db
+        .prepare(
+          `SELECT COALESCE(SUM(CASE WHEN r.date<=? THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS net, COALESCE(SUM(CASE WHEN r.date<=? AND r.bank_account_id IS NULL THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS manualNet, COUNT(*) AS count FROM entries r WHERE ${info.where} AND r.bank_active=1`,
+        )
+        .bind(today, today, info.value),
       this.db
         .prepare(
           `SELECT r.*,u.name AS owner_name FROM bills r JOIN users u ON u.id=r.owner_id WHERE ${info.where} ORDER BY r.due_date`,
@@ -38,16 +45,26 @@ export class D1FinanceRepository implements FinanceReader {
         .bind(info.subject.startsWith('user:') ? info.value : ''),
     ])
     const entries = results[0].results as Entry[]
-    const bills = results[1].results as Bill[]
-    const cards = results[2].results as CreditCard[]
-    const settings = (results[3].results[0] as Settings | undefined) ?? defaultSettings
+    const ledger = results[1].results[0] as { net: number; manualNet: number; count: number }
+    const bills = results[2].results as Bill[]
+    const cards = results[3].results as CreditCard[]
+    const settings = (results[4].results[0] as Settings | undefined) ?? defaultSettings
 
-    const categoryLimits = results[4].results as CategoryLimit[]
-    const bank = results[5].results[0] as { amount: number | null; updatedAt: string | null }
+    const categoryLimits = results[5].results as CategoryLimit[]
+    const bank = results[6].results[0] as { amount: number | null; updatedAt: string | null }
     const bankBalance =
       bank?.amount === null || !bank?.updatedAt
         ? null
         : { amount: bank.amount, updatedAt: bank.updatedAt }
-    return { entries, bills, cards, settings, categoryLimits, bankBalance }
+    return {
+      entries,
+      hasEntries: ledger.count > 0,
+      totals: { net: ledger.net, manualNet: ledger.manualNet },
+      bills,
+      cards,
+      settings,
+      categoryLimits,
+      bankBalance,
+    }
   }
 }

@@ -100,6 +100,6 @@ A integração bancária requer `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` no s
 
 A sincronização importa contas `BANK`, em BRL, com transações realizadas (`POSTED`), numa janela de até 120 dias e com limite de 500 registros por sincronização. Cartões conectados são metadados informativos; não criam cartões ou dívidas automaticamente no plano. Saldos devedores e taxas dos cartões do plano continuam sendo informados manualmente.
 
-IA generativa, envio/verificação de e-mail e recuperação de senha por e-mail ainda não estão implementados. O endpoint de estado ainda carrega o histórico completo da banca; paginação e agregações no banco são a próxima evolução para grandes históricos.
+IA generativa, envio/verificação de e-mail e recuperação de senha por e-mail ainda não estão implementados. O endpoint de estado carrega só os lançamentos do mês selecionado; o saldo é somado no banco sobre todo o histórico, e a busca global e a prévia de importação consultam endpoints próprios.
 
 Veja [arquitetura e decisões](docs/architecture.md) e [como publicar no Cloudflare](docs/cloudflare.md).

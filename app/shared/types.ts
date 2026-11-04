@@ -106,7 +106,9 @@ export type Snapshot = {
   scope: Scope
   month: string
   today: string
+  /** Selected month only; history is served by dedicated endpoints. */
   entries: Entry[]
+  hasEntries: boolean
   bills: Bill[]
   cards: CreditCard[]
   settings: Settings

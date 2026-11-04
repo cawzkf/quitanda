@@ -9,16 +9,34 @@ import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
 import { localToday, money } from '../lib/money'
 import { Auth } from '../screens/Auth'
+import type { Entry } from '../../shared/types'
 
+/** Entries are searched on the server so results cover the whole history, not only the month. */
 function SearchDialog({ onClose }: { onClose: () => void }) {
-  const { data } = useApp()
+  const { query: fetchScoped, setMonth } = useApp()
   const [query, setQuery] = useState('')
+  const [found, setFound] = useState<{ query: string; entries: Entry[] }>({
+    query: '',
+    entries: [],
+  })
   const navigate = useNavigate()
   const filter = (text: string) =>
     text.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
-  const entries =
-    data?.entries.filter((entry) => filter(`${entry.description} ${entry.category}`)).slice(0, 8) ??
-    []
+  const term = query.trim()
+  useEffect(() => {
+    if (!term) return
+    const request = new AbortController()
+    const timer = setTimeout(() => {
+      fetchScoped<Entry[]>(`/entries/search?q=${encodeURIComponent(term)}`, request.signal)
+        .then((entries) => setFound({ query: term, entries }))
+        .catch(() => undefined)
+    }, 200)
+    return () => {
+      clearTimeout(timer)
+      request.abort()
+    }
+  }, [term, fetchScoped])
+  const entries = term && found.query === term ? found.entries : []
   return (
     <Modal title="Buscar na sua banca" onClose={onClose}>
       <div className="search-input">
@@ -52,6 +70,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             <button
               key={entry.id}
               onClick={() => {
+                setMonth(entry.date.slice(0, 7))
                 navigate(`/gastos?busca=${encodeURIComponent(entry.description)}`)
                 onClose()
               }}

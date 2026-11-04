@@ -7,10 +7,41 @@ import { owned } from '../resource'
 import { todayInManaus } from '../finance'
 import { entryCard } from './spending'
 import { importEntries } from '../importing'
+import { existingImportIdentities, type ExistingImport } from '../../shared/importIdentity'
+/** LIKE pattern escaped with '\'. SQLite ignores case only for ASCII, so accented capitals must match. */
+function containsPattern(query: string) {
+  return `%${query.replace(/[\\%_]/g, '\\$&')}%`
+}
 export async function ledgerRoutes(context: AuthorizedContext): Promise<Response | undefined> {
-  const { request, db, path, method, user, session, scope, info, month, finance } = context
+  const { request, db, path, method, url, user, session, scope, info, month, finance } = context
   if (path === '/api/state' && method === 'GET')
     return json(await getSnapshot(finance, session, scope, month))
+  if (path === '/api/entries/search' && method === 'GET') {
+    const query = (url.searchParams.get('q') ?? '').trim()
+    if (query.length > 100) throw new HttpError(400, 'Use uma busca com até 100 caracteres.')
+    if (!query) return json([])
+    const pattern = containsPattern(query)
+    const found = await db
+      .prepare(
+        `SELECT r.*,u.name AS owner_name FROM entries r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bank_active=1 AND (r.description LIKE ? ESCAPE '\\' OR r.category LIKE ? ESCAPE '\\') ORDER BY r.date DESC,r.created_at DESC LIMIT 8`,
+      )
+      .bind(info.value, pattern, pattern)
+      .all()
+    return json(found.results)
+  }
+  if (path === '/api/import/identities' && method === 'GET') {
+    const from = url.searchParams.get('from') ?? ''
+    const to = url.searchParams.get('to') ?? ''
+    if (![from, to].every((value) => /^\d{4}-\d{2}-\d{2}$/.test(value)) || from > to)
+      throw new HttpError(400, 'Período inválido.')
+    const existing = await db
+      .prepare(
+        `SELECT r.id,r.kind,r.description,r.amount,r.date,r.created_at,r.import_key,r.import_identity FROM entries r WHERE ${info.where} AND r.import_key IS NOT NULL AND r.date>=? AND r.date<=? ORDER BY r.created_at,r.id`,
+      )
+      .bind(info.value, from, to)
+      .all<ExistingImport>()
+    return json(existingImportIdentities(existing.results).map((row) => row.identity))
+  }
   if (path === '/api/settings' && method === 'PATCH') {
     scopeInfo(session, scope, true)
     const body = await readBody(request)

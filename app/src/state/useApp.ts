@@ -16,6 +16,8 @@ export type AppState = {
   logout: () => Promise<void>
   refreshSession: () => Promise<void>
   mutate: <T>(path: string, method: string, body?: unknown) => Promise<T>
+  /** Scoped GET that leaves the snapshot untouched. */
+  query: <T>(path: string, signal?: AbortSignal) => Promise<T>
   notice: string
   notify: (message: string) => void
 }

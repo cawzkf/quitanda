@@ -242,6 +242,7 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
       subject: 'user:alice',
     },
     date.slice(0, 7),
+    date,
   )
   const member = await repository.load(
     {
@@ -251,10 +252,12 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
       subject: 'user:bob',
     },
     date.slice(0, 7),
+    date,
   )
   const shared = await repository.load(
     { where: 'r.space_id=?', value: 'home', spaceId: 'home', subject: 'space:home' },
     date.slice(0, 7),
+    date,
   )
   assert.equal(owner.bankBalance?.amount, 50_050)
   assert.equal(owner.entries.length, 2)
@@ -283,6 +286,7 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
       subject: 'user:alice',
     },
     date.slice(0, 7),
+    date,
   )
   assert.equal(withoutAccount.bankBalance?.amount, 0)
   assert.equal(withoutAccount.entries.length, 2)
@@ -401,4 +405,62 @@ test('webhook: autentica header, ignora dados financeiros externos e deduplica e
   assert.equal(jobs, 1)
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM entries').get()?.count, 0)
   assert.equal(sqlite.prepare('SELECT owner_id FROM bank_connections').get()?.owner_id, 'alice')
+})
+
+test('estado: carrega só o mês e o saldo por SQL bate com o cálculo sobre todo o histórico', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const { calculateSummary } = await import('../shared/finance.ts')
+  const rows: [string, string, 'income' | 'expense', number, string, string | null][] = [
+    ['old-income', 'alice', 'income', 500_000, '2026-08-05', null],
+    ['old-expense', 'alice', 'expense', 12_345, '2026-09-30', null],
+    ['month-start', 'alice', 'expense', 1_000, '2026-10-01', null],
+    ['month-end', 'alice', 'income', 2_000, '2026-10-31', null],
+    ['future', 'alice', 'expense', 9_999, '2026-11-02', null],
+    ['shared', 'alice', 'expense', 7_777, '2026-10-10', 'home'],
+    ['other-user', 'bob', 'income', 88_888, '2026-10-10', null],
+  ]
+  for (const [id, owner, kind, amount, date, space] of rows)
+    sqlite
+      .prepare(
+        "INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date) VALUES (?,?,?,?,'Teste','Outros',?,?)",
+      )
+      .run(id, owner, space, kind, amount, date)
+  sqlite.exec(
+    "INSERT INTO settings(subject,budget,debt_budget,opening_balance,monthly_income,strategy) VALUES ('user:alice',0,0,10000,0,'avalanche')",
+  )
+  const repository = new D1FinanceRepository(db)
+  const personal = {
+    where: 'r.owner_id=? AND r.space_id IS NULL',
+    value: 'alice',
+    spaceId: null,
+    subject: 'user:alice',
+  }
+  const today = '2026-10-31'
+
+  // Act
+  const loaded = await repository.load(personal, '2026-10', today)
+  const empty = await repository.load(personal, '2026-12', today)
+  const history = sqlite
+    .prepare("SELECT * FROM entries WHERE owner_id='alice' AND space_id IS NULL")
+    .all() as unknown as Parameters<typeof calculateSummary>[0]
+
+  // Assert
+  assert.deepEqual(loaded.entries.map((entry) => entry.id).sort(), ['month-end', 'month-start'])
+  assert.equal(loaded.hasEntries, true)
+  assert.deepEqual(empty.entries, [])
+  assert.equal(empty.hasEntries, true)
+  const fromSql = calculateSummary(
+    loaded.entries,
+    [],
+    loaded.settings,
+    '2026-10',
+    today,
+    undefined,
+    loaded.totals,
+  )
+  const fromHistory = calculateSummary(history, [], loaded.settings, '2026-10', today)
+  assert.equal(fromSql.balance, 10_000 + 500_000 - 12_345 - 1_000 + 2_000)
+  assert.deepEqual(fromSql, fromHistory)
 })
