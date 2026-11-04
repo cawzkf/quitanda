@@ -8,6 +8,7 @@ import type { Env } from '../worker/http'
 import { createD1 } from './d1'
 import { migrate } from './migrate'
 import { assetHandler } from './assets'
+import { backup } from './backup'
 
 /** Self-hosted entry point: the Cloudflare worker unchanged, with SQLite for D1 and a timer for cron. */
 function config() {
@@ -22,6 +23,7 @@ function config() {
     assetsDir: resolve(process.env.QUITANDA_ASSETS_DIR ?? './dist'),
     migrationsDir: resolve(process.env.QUITANDA_MIGRATIONS_DIR ?? './migrations'),
     clientIpHeader: process.env.QUITANDA_CLIENT_IP_HEADER?.toLowerCase() || null,
+    backupKeep: Number(process.env.QUITANDA_BACKUP_KEEP ?? 14),
   }
 }
 
@@ -31,6 +33,18 @@ const sqlite = new DatabaseSync(join(settings.dataDir, 'quitanda.sqlite'))
 sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
 const applied = migrate(sqlite, settings.migrationsDir)
 if (applied.length) console.log(`Applied migrations: ${applied.join(', ')}`)
+
+/** Called at boot and hourly; it only writes once per day. QUITANDA_BACKUP_KEEP=0 disables it. */
+function dailyBackup() {
+  if (!(settings.backupKeep > 0)) return
+  try {
+    const created = backup(sqlite, join(settings.dataDir, 'backups'), settings.backupKeep)
+    if (created) console.log(`Backup written: ${created}`)
+  } catch (error) {
+    console.error('Backup failed', error)
+  }
+}
+dailyBackup()
 
 const assets = assetHandler(settings.assetsDir)
 const env: Env = {
@@ -101,6 +115,7 @@ const server = createServer(async (message, res) => {
 })
 
 function runScheduled() {
+  dailyBackup()
   const controller = { cron: '0 * * * *', scheduledTime: Date.now(), noRetry() {} }
   worker.scheduled(controller as unknown as ScheduledController, env, execution)
 }
