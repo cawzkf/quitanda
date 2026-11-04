@@ -15,5 +15,21 @@ services:
         max-size: 10m
         max-file: '3'
 
+  tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ['tunnel']
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - quitanda
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
 volumes:
   quitanda-data:

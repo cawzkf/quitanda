@@ -102,4 +102,4 @@ A sincronização importa contas `BANK`, em BRL, com transações realizadas (`P
 
 IA generativa, envio/verificação de e-mail e recuperação de senha por e-mail ainda não estão implementados. O endpoint de estado carrega só os lançamentos do mês selecionado; o saldo é somado no banco sobre todo o histórico, e a busca global e a prévia de importação consultam endpoints próprios.
 
-Veja [arquitetura e decisões](docs/architecture.md) e [como publicar no Cloudflare](docs/cloudflare.md).
+Veja [arquitetura e decisões](docs/architecture.md), [como publicar no Cloudflare](docs/cloudflare.md) e [como publicar num servidor próprio com Docker](docs/deploy-vps.md).
