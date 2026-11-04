@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+.wrangler
+.dev.vars
+.env
+.env.*
+.design-review
+test-results*
+test-artifacts
+playwright-report
+data

@@ -1,0 +1,19 @@
+services:
+  quitanda:
+    build: .
+    image: quitanda:latest
+    restart: unless-stopped
+    env_file: .env.production
+    ports:
+      - '127.0.0.1:8787:8787'
+    volumes:
+      - quitanda-data:/data
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  quitanda-data:
