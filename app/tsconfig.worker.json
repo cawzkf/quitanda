@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["worker", "shared"]
+  "include": ["worker", "shared", "node"]
 }

@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+build
 dist-ssr
 *.local
 
@@ -29,6 +30,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.production.example
 playwright-report/
 test-results*/
 .design-review/

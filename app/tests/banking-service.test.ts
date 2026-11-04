@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { importIdentity } from '../shared/importIdentity.ts'
 import { PluggyClient } from '../worker/banking/pluggy.ts'
 import type { Env } from '../worker/http.ts'
+import { createD1 } from '../node/d1.ts'
 
 // Production uses bundler resolution. Node's native TypeScript runner needs the extension.
 registerHooks({
@@ -56,51 +57,7 @@ function database() {
     .filter((name) => name.endsWith('.sql'))
     .sort())
     sqlite.exec(readFileSync(new URL(name, migrations), 'utf8'))
-  class Statement {
-    sql: string
-    values: (string | number | null)[] = []
-    constructor(sql: string) {
-      this.sql = sql
-    }
-    bind(...values: (string | number | null)[]) {
-      assert.ok(values.length <= 100, 'D1 permite até 100 parâmetros por consulta')
-      this.values = values
-      return this
-    }
-    async first() {
-      queries++
-      return sqlite.prepare(this.sql).get(...this.values) ?? null
-    }
-    async all() {
-      queries++
-      return { results: sqlite.prepare(this.sql).all(...this.values), meta: {} }
-    }
-    async run() {
-      queries++
-      const result = sqlite.prepare(this.sql).run(...this.values)
-      return { results: [], success: true, meta: { changes: Number(result.changes) } }
-    }
-  }
-  const db = {
-    prepare(sql: string) {
-      return new Statement(sql)
-    },
-    async batch(statements: Statement[]) {
-      sqlite.exec('BEGIN')
-      try {
-        const results = []
-        for (const statement of statements)
-          results.push(
-            await (/^\s*SELECT\b/i.test(statement.sql) ? statement.all() : statement.run()),
-          )
-        sqlite.exec('COMMIT')
-        return results
-      } catch (error) {
-        sqlite.exec('ROLLBACK')
-        throw error
-      }
-    },
-  } as unknown as D1Database
+  const db = createD1(sqlite, () => queries++)
   sqlite.exec(
     "INSERT INTO users(id,email,name,password_hash) VALUES ('alice','alice@test.invalid','Alice','test-only'),('bob','bob@test.invalid','Bob','test-only')",
   )
