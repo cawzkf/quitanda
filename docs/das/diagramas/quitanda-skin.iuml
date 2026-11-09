@@ -1,0 +1,99 @@
+' Visual dos diagramas no padrão do Quitanda: verde #2E7D4F, laranja #D9661F, neutros do app.
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #1C1F1A
+skinparam roundcorner 6
+skinparam ArrowColor #666B61
+skinparam ArrowThickness 0.8
+skinparam ArrowFontColor #666B61
+skinparam ArrowFontSize 10
+skinparam componentStyle rectangle
+skinparam hyperlinkUnderline false
+hide stereotype
+
+skinparam rectangle {
+  BackgroundColor #F6F6F2
+  BorderColor #666B61
+  BorderThickness 0.6
+}
+skinparam rectangle<<dominio>> {
+  BackgroundColor #E2F1E7
+  BorderColor #2E7D4F
+}
+skinparam rectangle<<externo>> {
+  BackgroundColor #FCEADB
+  BorderColor #D9661F
+}
+skinparam component {
+  BackgroundColor #F6F6F2
+  BorderColor #666B61
+  BorderThickness 0.6
+}
+skinparam database {
+  BackgroundColor #F6F6F2
+  BorderColor #666B61
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #E2E4DC
+  FontStyle bold
+  FontColor #23653F
+}
+skinparam node<<externo>> {
+  BackgroundColor #FCEADB
+  BorderColor #D9661F
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #E2E4DC
+  FontColor #23653F
+  FontStyle bold
+}
+skinparam actor {
+  BackgroundColor #E2F1E7
+  BorderColor #2E7D4F
+}
+skinparam note {
+  BackgroundColor #FCEADB
+  BorderColor #D9661F
+}
+skinparam sequence {
+  ParticipantBackgroundColor #E2F1E7
+  ParticipantBorderColor #2E7D4F
+  ParticipantBorderThickness 0.6
+  ActorBackgroundColor #E2F1E7
+  ActorBorderColor #2E7D4F
+  LifeLineBorderColor #666B61
+  LifeLineBackgroundColor #FFFFFF
+  GroupBorderColor #E2E4DC
+  GroupBackgroundColor #F6F6F2
+  GroupHeaderFontColor #23653F
+  MessageAlignment left
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #2E7D4F
+  BorderThickness 0.6
+  HeaderBackgroundColor #E2F1E7
+  AttributeFontSize 11
+}
+skinparam state {
+  BackgroundColor #E2F1E7
+  BorderColor #2E7D4F
+  StartColor #2E7D4F
+  EndColor #2E7D4F
+}
+skinparam state<<erro>> {
+  BackgroundColor #FCEADB
+  BorderColor #D9661F
+}
+skinparam activity {
+  BackgroundColor #F6F6F2
+  BorderColor #666B61
+  DiamondBackgroundColor #E2F1E7
+  DiamondBorderColor #2E7D4F
+  StartColor #2E7D4F
+  EndColor #2E7D4F
+}

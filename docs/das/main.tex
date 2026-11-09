@@ -1,11 +1,11 @@
-% Documento de Arquitetura de Software do Quitanda, no template do MVP Prisma.
-\documentclass{prisma-template}
+% Documento de Arquitetura de Software do Quitanda, no template visual do Quitanda.
+\documentclass{quitanda-template}
 
 \area{TECNOLOGIA\\BANCÁRIA}
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.6}
+\versao{Versão 1.7}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -194,6 +194,35 @@ Banco BRB & sim & sim & sim & sim \\
 Além dessas, o catálogo inclui instituições de menor porte, cartões de varejo e contas digitais; a lista completa e atualizada está na fonte.
 
 % ===========================================================================
+\section{Plano de evolução e métricas}
+\label{sec:evolucao}
+
+O lançamento acontece em fases com portões: só se avança quando as métricas da fase atual atingem as metas, definidas e calibradas a partir do piloto.
+
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Fase 0, piloto fechado.} Grupo pequeno de casais, por convite, apenas na versão gratuita. O objetivo é encontrar falhas de uso e entender a rotina de quem organiza as finanças a dois. Portão: uso semanal mantido até o fim do período.
+  \item \textbf{Fase 1, beta aberto gratuito.} Entrada por convite e indicação. Métricas: ativação (primeiro lançamento ou importação nos primeiros dias), retenção na quarta semana e intenção de pagar pela conexão bancária, medida por pesquisa no aplicativo. Portão: metas atingidas e base mínima de casais ativos.
+  \item \textbf{Fase 2, lançamento do plano pago.} Pré-requisitos: contrato de produção com o agregador, gateway de pagamento, termos de uso e política de privacidade, e migração de infraestrutura. A conexão bancária terá teste gratuito de 14 dias, prazo que cobre parte relevante do ciclo de fatura do cartão para a pessoa perceber o valor sem adiar demais a decisão. A medição usa janela de 60 a 90 dias, com conversão do teste para o plano pago, cancelamento mensal e custo de aquisição por canal. O ponto de equilíbrio é o número de assinantes cuja receita, líquida das taxas de pagamento, cobre o custo fixo mensal do agregador e da infraestrutura; ele será fechado depois da proposta comercial do agregador.
+  \item \textbf{Fase 3, crescimento.} Portão de entrada: ponto de equilíbrio atingido e cancelamento estável. Inclui o aplicativo instalável (PWA), depois as lojas, e a ampliação da divulgação.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}R{2.6cm}R{3.2cm}YY@{}}
+\toprule
+\cab{Fase} & \cab{Público} & \cab{O que é medido} & \cab{Portão para avançar} \\
+\midrule
+0. Piloto fechado & Grupo pequeno de casais, por convite; versão gratuita & Falhas de uso e rotina de uso & Uso semanal mantido até o fim do período \\
+1. Beta aberto gratuito & Convite e indicação & Ativação, retenção na quarta semana e intenção de pagar & Metas atingidas e base mínima de casais ativos \\
+2. Plano pago & Público geral, com teste gratuito de 14 dias da conexão bancária & Conversão do teste, cancelamento mensal e custo de aquisição por canal, em janela de 60 a 90 dias & Ponto de equilíbrio atingido e cancelamento estável \\
+3. Crescimento & Público geral, com aplicativo instalável e depois lojas & Crescimento da base, retenção e cancelamento & Revisão contínua das metas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As metas numéricas de cada fase são mantidas em documento interno e revisadas a cada fase.
+
+% ===========================================================================
 \section{Pesquisa técnica}
 
 A pesquisa segue as três fases usadas no Prisma, agora orientadas a dados reais.
@@ -310,14 +339,14 @@ O domínio não conhece infraestrutura. As regras financeiras (saldo, limite di�
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-  camada/.style={draw=marrom,fill=areia,line width=0.4pt,rounded corners=1pt,minimum width=0.86\linewidth,minimum height=0.9cm,anchor=west,font=\sffamily\small,text width=0.82\linewidth,align=left},
-  dominio/.style={camada,draw=verde,fill=menta}]
+  camada/.style={draw=qtextosec,fill=qfundo,line width=0.4pt,rounded corners=1pt,minimum width=0.86\linewidth,minimum height=0.9cm,anchor=west,font=\sffamily\small,text width=0.82\linewidth,align=left},
+  dominio/.style={camada,draw=qverde,fill=qverdesuave}]
   \node[camada] (a) at (0,0) {\textbf{Apresentação}\hspace{1.2em}aplicação web no navegador • telas, leitores de CSV, PDF e boleto};
   \node[camada] (b) at (0,-1.2) {\textbf{Aplicação}\hspace{1.2em}API • origem, sessão e banca • rotas • sincronização, consentimento e auditoria};
   \node[dominio] (c) at (0,-2.4) {\textbf{Domínio}\hspace{1.2em}regras financeiras • saldo, limite diário, parcelas, plano, boleto, estabelecimento};
   \node[camada] (d) at (0,-3.6) {\textbf{Infraestrutura}\hspace{1.2em}banco de dados • cliente Pluggy • agendamento, webhook e backup};
-  \draw[cinza,-{Stealth[length=5pt]},line width=0.6pt] ([xshift=-4mm]d.west) -- ([xshift=-4mm]b.west) -- (b.west);
-  \node[rotate=90,font=\sffamily\tiny,text=cinza] at ([xshift=-6.5mm]c.west) {implementa interfaces};
+  \draw[qtextosec,-{Stealth[length=5pt]},line width=0.6pt] ([xshift=-4mm]d.west) -- ([xshift=-4mm]b.west) -- (b.west);
+  \node[rotate=90,font=\sffamily\tiny,text=qtextosec] at ([xshift=-6.5mm]c.west) {implementa interfaces};
 \end{tikzpicture}
 \caption{Visão em camadas com dependências apontando para o domínio.}
 \label{fig:camadas}
@@ -331,7 +360,7 @@ O redirecionamento tracejado é o único ponto em que a pessoa interage diretame
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\linewidth]{diagramas/componentes.png}
-\caption{Componentes e interfaces. Em terracota, o perímetro externo do Open Finance; em verde, o domínio.}
+\caption{Componentes e interfaces. Em laranja, o perímetro externo do Open Finance; em verde, o domínio.}
 \label{fig:componentes}
 \end{figure}
 
@@ -597,12 +626,12 @@ A suíte automatizada tem 63 testes: 62 aprovados, nenhuma falha e 1 opcional, q
   y dir=reverse, nodes near coords,
   nodes near coords style={font=\sffamily\scriptsize},
   tick label style={font=\sffamily\scriptsize},
-  axis line style={cinza}, major tick style={cinza},
-  xmajorgrids, grid style={fio},
+  axis line style={qtextosec}, major tick style={qtextosec},
+  xmajorgrids, grid style={qborda},
   enlarge y limits=0.08,
   table/col sep=semicolon,
 ]
-\addplot[fill=marrom, draw=marrom] table[x=unidade, y expr=\coordindex] {dados/testes.dat};
+\addplot[fill=qverde, draw=qverde] table[x=unidade, y expr=\coordindex] {dados/testes.dat};
 \end{axis}
 \end{tikzpicture}
 \caption{Testes automatizados por área.}
@@ -773,6 +802,7 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
 \label{sec:proximos}
 
 \begin{enumerate}[leftmargin=1.6em]
+  \item Iniciar o piloto fechado (Fase 0) e seguir os portões do plano de evolução (Seção~\ref{sec:evolucao}).
   \item Concluir a migração de infraestrutura, com reforço da proteção dos dados armazenados e redundância de backups.
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.

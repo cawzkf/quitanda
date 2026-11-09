@@ -1,5 +1,5 @@
 @startuml
-!include prisma-skin.iuml
+!include quitanda-skin.iuml
 autonumber "0."
 hide footbox
 

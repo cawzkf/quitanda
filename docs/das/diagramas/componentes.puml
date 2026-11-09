@@ -1,6 +1,6 @@
 @startuml
 !pragma layout smetana
-!include prisma-skin.iuml
+!include quitanda-skin.iuml
 
 rectangle "<b>Aplicação web (React)</b>\ntelas • painel de consentimentos\nhistórico de acessos" as SPA
 rectangle "<b>Leitores no navegador</b>\nCSV • PDF.js • boleto" as LEIT
@@ -32,5 +32,5 @@ ROT -left-> DB
 SVC -left-> DB
 NODE -down-> DB : implementa o acesso a dados
 NODE -right-> IDX : executa a API
-SPA .[#BF836A].> BANCO : redirecionamento de consentimento
+SPA .[#D9661F].> BANCO : redirecionamento de consentimento
 @enduml

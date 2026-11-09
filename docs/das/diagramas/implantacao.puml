@@ -1,6 +1,6 @@
 @startuml
 !pragma layout smetana
-!include prisma-skin.iuml
+!include quitanda-skin.iuml
 
 actor "Pessoa usuária" as U
 

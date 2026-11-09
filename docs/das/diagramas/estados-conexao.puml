@@ -1,6 +1,6 @@
 @startuml
 !pragma layout smetana
-!include prisma-skin.iuml
+!include quitanda-skin.iuml
 hide empty description
 
 state "CONFIRMAÇÃO\nPENDENTE" as CONF
