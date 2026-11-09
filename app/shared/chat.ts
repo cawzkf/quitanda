@@ -91,9 +91,24 @@ export function answerChat(content: string, data: Snapshot): string {
         prefix +
         'Esse mês ainda não começou. A projeção é uma estimativa; consulte o mês atual para saber o limite diário com o saldo disponível hoje.'
       )
+    const { balance, reserved, available, spent, dailyAllowance, daysRemaining } = data.summary
+    const debtReserve = Math.max(0, balance - reserved - available)
+    const budgetLeft = data.settings.budget > 0 ? data.settings.budget - spent : null
+    const reason = dailyAllowance
+      ? ''
+      : budgetLeft !== null && budgetLeft <= 0 && budgetLeft <= available
+        ? ' Zerou porque o orçamento do mês já foi usado.'
+        : balance <= 0
+          ? ' Zerou porque o saldo registrado está zerado ou negativo.'
+          : ` Zerou porque o saldo de ${money(balance)} fica comprometido com ${reserved ? `contas em aberto (${money(reserved)})` : ''}${reserved && debtReserve ? ' e ' : ''}${debtReserve ? `a reserva para dívidas (${money(debtReserve)})` : ''}.`
     return (
       prefix +
-      `O limite diário estimado é ${money(data.summary.dailyAllowance)}, para ${data.summary.daysRemaining} dia(s), incluindo hoje. O cálculo considera saldo registrado, contas em aberto até o fim do mês, reserva do plano e orçamento restante. Receitas previstas ainda não recebidas não entram nesse limite.`
+      `O limite diário estimado é ${money(dailyAllowance)}, para ${daysRemaining} dia(s), incluindo hoje.${reason}\n` +
+      `• Saldo registrado: ${money(balance)}\n` +
+      `• Contas em aberto: ${money(reserved)}\n` +
+      `• Reserva para dívidas: ${money(debtReserve)}\n` +
+      (budgetLeft !== null ? `• Orçamento restante: ${money(budgetLeft)}\n` : '') +
+      'Receitas previstas ainda não recebidas não entram nesse limite.'
     )
   }
   if (
@@ -104,9 +119,13 @@ export function answerChat(content: string, data: Snapshot): string {
     return (
       prefix +
       (data.settings.budget > 0
-        ? `O orçamento é ${money(data.settings.budget)} e os gastos são ${money(data.summary.spent)}, sem pagamentos de dívidas. ${remaining >= 0 ? `Restam ${money(remaining)} no orçamento` : `O orçamento foi ultrapassado em ${money(-remaining)}`}. `
-        : 'Não há orçamento mensal definido. ') +
-      `O saldo após as reservas é ${money(data.summary.available)}. Orçamento restante não garante dinheiro disponível para gastar.`
+        ? `${remaining >= 0 ? `Restam ${money(remaining)} no orçamento` : `O orçamento foi ultrapassado em ${money(-remaining)}`}, sem contar pagamentos de dívidas.\n` +
+          `• Orçamento total: ${money(data.settings.budget)}\n` +
+          `• Gasto até agora: ${money(data.summary.spent)}\n` +
+          `• Orçamento restante: ${money(remaining)}\n`
+        : 'Não há orçamento mensal definido.\n') +
+      `• Saldo após reservas: ${money(data.summary.available)}\n` +
+      'Orçamento restante não garante dinheiro disponível para gastar.'
     )
   }
   const categoryAliases: [string, string][] = [

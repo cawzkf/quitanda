@@ -126,7 +126,7 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
             messages.map((message) => (
               <article key={message.id} className={`chat-message ${message.role}`}>
                 {message.role === 'assistant' && <Logo />}
-                <p>{message.content}</p>
+                <ChatContent content={message.content} />
                 <time className="sr-only">
                   {new Date(message.created_at).toLocaleTimeString('pt-BR', {
                     hour: '2-digit',
@@ -192,6 +192,36 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
           Respostas calculadas com seus registros. A conversa apenas consulta; não altera dados.
         </p>
       </section>
+    </>
+  )
+}
+
+/** Lines like "• Label: value" become indicator tiles; the rest stays as text. */
+function ChatContent({ content }: { content: string }) {
+  const lines = content.split('\n')
+  const metrics = lines.flatMap((line) => {
+    const match = line.match(/^• (.+?): (.+)$/)
+    return match ? [{ label: match[1], value: match[2] }] : []
+  })
+  const text = lines.filter((line) => !line.startsWith('• '))
+  return (
+    <>
+      <p>{text[0]}</p>
+      {metrics.length > 0 && (
+        <dl className="chat-metrics">
+          {metrics.map((metric) => (
+            <div key={metric.label}>
+              <dt>{metric.label}</dt>
+              <dd>{metric.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {text.slice(1).map((line) => (
+        <p key={line} className="chat-note">
+          {line}
+        </p>
+      ))}
     </>
   )
 }
