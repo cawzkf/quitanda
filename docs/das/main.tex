@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.5}
+\versao{Versão 1.6}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -155,7 +155,7 @@ Transparência do consentimento & Confirmação na Quitanda antes de ativar, pai
 \end{tabularx}
 \end{table}
 
-A diferença em relação aos concorrentes é de estágio: eles já operam em produção, com base de usuários e suporte consolidados, e oferecem aplicativos nativos para celular. O Quitanda é uma aplicação web, ainda em demonstração, aguardando o contrato de produção com o agregador.
+A diferença em relação aos concorrentes é de estágio: eles já operam em produção, com base de usuários e suporte consolidados, e oferecem aplicativos nativos para celular. O Quitanda é uma aplicação web, ainda em demonstração, aguardando o contrato de produção com o agregador; o caminho previsto para o celular é a instalação como aplicativo web progressivo e, depois, a publicação nas lojas (Seção~\ref{sec:proximos}).
 
 \subsection{Instituições alcançáveis}
 
@@ -777,6 +777,7 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
   \item Oferecer verificação de e-mail e recuperação de acesso por e-mail.
+  \item Levar a experiência ao celular em duas etapas: primeiro, tornar o Quitanda instalável como aplicativo web progressivo (PWA), com ícone na tela inicial do celular e do computador e abertura em tela cheia, reaproveitando o mesmo código e sem depender das lojas; depois da validação com usuários, publicar nas lojas de aplicativos (Android e iOS) empacotando o mesmo código, considerando as exigências de revisão das lojas para aplicativos financeiros.
   \item Formalizar a proteção jurídica do produto: registrar o programa de computador no INPI (Lei n\textsuperscript{o} 9.609/1998), como prova de autoria e anterioridade do Quitanda; publicar termos de uso, com vedação de engenharia reversa, e política de privacidade conforme a LGPD, informando o compartilhamento de dados com o agregador Open Finance (Pluggy) e com o gateway de pagamento, as finalidades do tratamento e os direitos do titular.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
