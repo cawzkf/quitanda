@@ -7,12 +7,13 @@ import {
   verifyPassword,
 } from '../auth'
 import { HttpError } from '../errors'
-import { type HttpContext, type AuthorizedContext, json, id } from '../http'
+import { type HttpContext, type AuthorizedContext, type Env, json, id } from '../http'
+import { sendVerification } from './email'
 import { credentials, passwordValue, readBody, text } from '../validation'
 import { getSession, newSession } from '../session'
 import type { User } from '../../shared/types'
-export async function publicAuth(context: HttpContext): Promise<Response | undefined> {
-  const { request, db, path, method } = context
+export async function publicAuth(context: HttpContext, env?: Env): Promise<Response | undefined> {
+  const { request, db, path, method, url } = context
   if ((path === '/api/auth/register' || path === '/api/auth/login') && method === 'POST') {
     const body = await readBody(request)
     const { email, password } = credentials(body)
@@ -30,12 +31,17 @@ export async function publicAuth(context: HttpContext): Promise<Response | undef
         .prepare('INSERT INTO users(id,email,name,password_hash) VALUES (?,?,?,?)')
         .bind(user.id, email, name, passwordHash)
         .run()
-      return json(await getSession(db, user), 201, await newSession(db, user.id, request))
+      if (env) await sendVerification(db, env, url, user).catch(() => false)
+      return json(
+        await getSession(db, { ...user, email_verified: false }),
+        201,
+        await newSession(db, user.id, request),
+      )
     }
     const stored = await db
-      .prepare('SELECT id,name,email,password_hash FROM users WHERE email=?')
+      .prepare('SELECT id,name,email,password_hash,email_verified_at FROM users WHERE email=?')
       .bind(email)
-      .first<User & { password_hash: string }>()
+      .first<User & { password_hash: string; email_verified_at: string | null }>()
     // Derive a hash for unknown accounts too, avoiding a fast account-enumeration path.
     const valid = stored
       ? await verifyPassword(password, stored.password_hash)
@@ -47,7 +53,12 @@ export async function publicAuth(context: HttpContext): Promise<Response | undef
         .bind(await hashPassword(password), stored.id, stored.password_hash)
         .run()
     return json(
-      await getSession(db, { id: stored.id, name: stored.name, email: stored.email }),
+      await getSession(db, {
+        id: stored.id,
+        name: stored.name,
+        email: stored.email,
+        email_verified: !!stored.email_verified_at,
+      }),
       200,
       await newSession(db, stored.id, request),
     )

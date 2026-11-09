@@ -74,7 +74,7 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const connectors = (await client.listConnectors(sandbox(env))).filter(
         (row) =>
           (!demo(env) || row.isSandbox) &&
-          (row.id !== MEU_PLUGGY_ID || meuPluggyAllowed(env, user.email)),
+          (row.id !== MEU_PLUGGY_ID || meuPluggyAllowed(env, user.email, user.email_verified)),
       )
       if (!connectors.length)
         throw new HttpError(503, 'Nenhuma instituição de Open Finance disponível neste ambiente.')
@@ -92,7 +92,10 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const item = await provider(env).getItem(review[1])
       try {
         checkItem(item, user.id, env)
-        if (item.connector.id === MEU_PLUGGY_ID && !meuPluggyAllowed(env, user.email))
+        if (
+          item.connector.id === MEU_PLUGGY_ID &&
+          !meuPluggyAllowed(env, user.email, user.email_verified)
+        )
           throw new HttpError(403, 'Esta instituição não está disponível para a sua conta.')
       } catch (error) {
         await audit(db, {
@@ -140,7 +143,10 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const item = await provider(env).getItem(itemId)
       try {
         checkItem(item, user.id, env)
-        if (item.connector.id === MEU_PLUGGY_ID && !meuPluggyAllowed(env, user.email))
+        if (
+          item.connector.id === MEU_PLUGGY_ID &&
+          !meuPluggyAllowed(env, user.email, user.email_verified)
+        )
           throw new HttpError(403, 'Esta instituição não está disponível para a sua conta.')
       } catch (error) {
         await audit(db, {

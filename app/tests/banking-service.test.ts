@@ -813,13 +813,14 @@ test('MeuPluggy: lista de e-mails restringe; sem lista libera; demonstração nu
   const pilot = { QUITANDA_MEUPLUGGY_USERS: ' Dona@Exemplo.com , outra@exemplo.com' } as Env
 
   // Act
-  const owner = meuPluggyAllowed(pilot, 'dona@exemplo.com')
-  const friend = meuPluggyAllowed(pilot, 'amiga@exemplo.com')
+  const owner = meuPluggyAllowed(pilot, 'dona@exemplo.com', true)
+  const unconfirmed = meuPluggyAllowed(pilot, 'dona@exemplo.com', false)
+  const friend = meuPluggyAllowed(pilot, 'amiga@exemplo.com', true)
   const local = meuPluggyAllowed({} as Env, 'amiga@exemplo.com')
-  const demoMode = meuPluggyAllowed({ QUITANDA_DEMO: 'true' } as Env, 'dona@exemplo.com')
+  const demoMode = meuPluggyAllowed({ QUITANDA_DEMO: 'true' } as Env, 'dona@exemplo.com', true)
 
   // Assert
-  assert.deepEqual([owner, friend, local, demoMode], [true, false, true, false])
+  assert.deepEqual([owner, unconfirmed, friend, local, demoMode], [true, false, false, true, false])
 })
 
 test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {

@@ -17,6 +17,48 @@ import { AsyncForm, Field } from '../components/ui/Forms'
 import { Button } from '../components/ui/Button'
 import { passkeyAddress, passkeysSupported, signInWithPasskey } from '../lib/passkeys'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { api } from '../lib/api'
+
+function ForgotPassword() {
+  const [open, setOpen] = useState(false)
+  const [sent, setSent] = useState(false)
+  if (!open)
+    return (
+      <button type="button" className="entry-forgot" onClick={() => setOpen(true)}>
+        Esqueci minha senha
+      </button>
+    )
+  if (sent)
+    return (
+      <p role="status" className="entry-forgot-sent">
+        Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha. Ele vale
+        por 30 minutos. Confira também a caixa de spam.
+      </p>
+    )
+  return (
+    <div className="entry-forgot-form">
+      <AsyncForm
+        submitLabel="Enviar link"
+        onCancel={() => setOpen(false)}
+        onSubmit={async (form) => {
+          await api('/auth/forgot-password', 'POST', { email: value(form, 'forgot_email') })
+          setSent(true)
+        }}
+      >
+        <Field label="E-mail da sua conta">
+          <input
+            name="forgot_email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            placeholder="voce@exemplo.com"
+          />
+        </Field>
+      </AsyncForm>
+    </div>
+  )
+}
 
 function PasskeySignIn({ onDone }: { onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
@@ -245,6 +287,7 @@ export function Auth() {
                   {error}
                 </p>
               )}
+              {!register && <ForgotPassword />}
               {!register && passkeysSupported() && (
                 <PasskeySignIn
                   onDone={async () => {

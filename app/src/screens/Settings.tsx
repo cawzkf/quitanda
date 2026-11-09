@@ -158,6 +158,27 @@ export default function Settings() {
                 Sair da conta
               </Button>
             </div>
+            {!session!.user.email_verified && (
+              <div className="settings-row">
+                <div>
+                  <strong>E-mail ainda não confirmado</strong>
+                  <small>Confirme para proteger a conta e poder recuperar o acesso.</small>
+                </div>
+                <button
+                  className="settings-text-action"
+                  onClick={async () => {
+                    try {
+                      await api('/auth/resend-verification', 'POST', {})
+                      notify(`Enviamos um link de confirmação para ${session!.user.email}.`)
+                    } catch (error) {
+                      notify((error as Error).message)
+                    }
+                  }}
+                >
+                  Reenviar link
+                </button>
+              </div>
+            )}
             <div className="settings-row settings-danger">
               <div>
                 <strong>Excluir minha conta</strong>

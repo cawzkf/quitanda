@@ -11,6 +11,9 @@ export interface Env {
   QUITANDA_DEMO?: string
   /** Comma-separated e-mails allowed to use the MeuPluggy connector; unset allows everyone. */
   QUITANDA_MEUPLUGGY_USERS?: string
+  /** Resend API key and sender, e.g. "Minha Quitanda <nao-responda@minhaquitanda.com.br>". */
+  RESEND_API_KEY?: string
+  MAIL_FROM?: string
   PLUGGY_WEBHOOK_SECRET?: string
 }
 export type HttpContext = {

@@ -16,7 +16,7 @@ export const categories = [
   'Outros',
   'Sem categoria',
 ] as const
-export type User = { id: string; name: string; email: string }
+export type User = { id: string; name: string; email: string; email_verified?: boolean }
 export type Member = User & { role: 'owner' | 'member' }
 export type Space = { id: string; name: string; owner_id: string }
 export type Entry = {

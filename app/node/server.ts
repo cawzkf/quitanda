@@ -56,6 +56,8 @@ const env: Env = {
   PLUGGY_WEBHOOK_SECRET: process.env.PLUGGY_WEBHOOK_SECRET,
   QUITANDA_DEMO: process.env.QUITANDA_DEMO,
   QUITANDA_MEUPLUGGY_USERS: process.env.QUITANDA_MEUPLUGGY_USERS,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
 }
 
 const pending = new Set<Promise<unknown>>()

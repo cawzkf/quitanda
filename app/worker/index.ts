@@ -8,6 +8,7 @@ import { D1FinanceRepository } from './repositories/D1FinanceRepository'
 import { publicAuth, accountRoutes } from './routes/auth'
 import { passkeyPublic, passkeyRoutes } from './routes/passkeys'
 import { accountDeletionRoutes } from './routes/account'
+import { emailPublic, emailRoutes } from './routes/email'
 import { spaceRoutes } from './routes/spaces'
 import { ledgerRoutes } from './routes/ledger'
 import { chatRoutes } from './routes/chat'
@@ -34,7 +35,10 @@ async function api(request: Request, env: Env): Promise<Response> {
       throw new HttpError(403, 'Origem da solicitação não autorizada.')
   }
   if (context.path === '/api/health' && context.method === 'GET') return json({ ok: true })
-  const publicResponse = (await publicAuth(context)) ?? (await passkeyPublic(context))
+  const publicResponse =
+    (await publicAuth(context, env)) ??
+    (await passkeyPublic(context)) ??
+    (await emailPublic(context, env))
   if (publicResponse) return publicResponse
   const user = await authenticate(request, env.DB)
   const session = await getSession(env.DB, user)
@@ -57,6 +61,7 @@ async function api(request: Request, env: Env): Promise<Response> {
     bankingRoutes,
     accountRoutes,
     accountDeletionRoutes,
+    emailRoutes,
     passkeyRoutes,
     spaceRoutes,
     spendingRoutes,

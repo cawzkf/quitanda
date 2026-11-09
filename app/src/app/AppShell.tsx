@@ -9,6 +9,7 @@ import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
 import { localToday, money } from '../lib/money'
 import { Auth } from '../screens/Auth'
+import { EmailAction } from '../screens/EmailAction'
 import type { Entry } from '../../shared/types'
 
 /** Entries are searched on the server so results cover the whole history, not only the month. */
@@ -115,6 +116,8 @@ export function AppShell() {
         Abrindo sua banca…
       </div>
     )
+  if (location.pathname === '/confirmar-email' || location.pathname === '/redefinir-senha')
+    return <EmailAction />
   if (!session)
     return (
       <>

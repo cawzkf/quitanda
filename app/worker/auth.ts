@@ -55,10 +55,11 @@ export async function authenticate(request: Request, db: D1Database): Promise<Us
   if (!value) throw new HttpError(401, 'Entre na sua conta para continuar.')
   const user = await db
     .prepare(
-      'SELECT u.id,u.name,u.email FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?',
+      'SELECT u.id,u.name,u.email,u.email_verified_at FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?',
     )
     .bind(digest(value), Date.now())
-    .first<User>()
+    .first<User & { email_verified_at: string | null }>()
   if (!user) throw new HttpError(401, 'Sua sessão expirou. Entre novamente.')
-  return user
+  const { email_verified_at, ...rest } = user
+  return { ...rest, email_verified: !!email_verified_at }
 }
