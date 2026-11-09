@@ -17,6 +17,7 @@ import { AsyncForm, Field } from '../components/ui/Forms'
 import { Button } from '../components/ui/Button'
 import { passkeyAddress, passkeysSupported, signInWithPasskey } from '../lib/passkeys'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { DemoBanner } from '../components/DemoBanner'
 import { api } from '../lib/api'
 
 function ForgotPassword() {
@@ -120,6 +121,7 @@ export function Auth() {
   return (
     <main className={`entry-page ${screen === 'start' ? 'entry-start' : 'entry-account'}`}>
       <ThemeSwitch className="entry-theme" />
+      <DemoBanner />
       <section className="entry-content" aria-labelledby="entry-title">
         <img className="entry-logo" src="/figma/logo.svg" width="56" height="56" alt="Quitanda" />
         <div className="entry-progress" aria-label={`Passo ${screen === 'start' ? '1' : '2'} de 2`}>

@@ -432,9 +432,23 @@
 .demo-banner code {
   font-weight: 700;
 }
+.demo-banner-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  border-radius: 99px;
+  color: inherit;
+}
+.demo-banner-close:hover {
+  background: #0001;
+}
 @media (max-width: 760px) {
   .demo-banner {
-    bottom: 84px;
+    bottom: 14px;
+    width: calc(100vw - 32px);
     border-radius: 12px;
   }
 }
