@@ -13,7 +13,7 @@ AREAS = [
     ("unit.test.ts", "Calculos e importacao"),
     ("chat.test.ts", "Conversa (regras)"),
     ("boleto.test.ts", "Boleto"),
-    ("node.test.ts", "Adaptador Node"),
+    ("node.test.ts", "Servidor e migracoes"),
     ("passkeys.test.ts", "Passkeys"),
 ]
 TEST = re.compile(r"^\s*test\(", re.M)

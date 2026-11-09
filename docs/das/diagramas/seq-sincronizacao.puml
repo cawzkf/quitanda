@@ -13,14 +13,15 @@ SVC -> DB : reserva a conexão
 SVC -> PLG : GET item (dono, status, validade e escopo)
 SVC -> DB : grava data de concessão, validade e escopo
 alt consentimento vencido
-  SVC -> DB : marca EXPIRED e registra "vencimento" sem consultar o banco
+  SVC -> DB : marca vencida e registra, sem consultar o banco
+  SVC -> DB : com a preferência ligada, apaga os dados importados e registra
 else consentimento válido
   SVC -> PLG : GET contas (até 12)
   SVC -> PLG : GET /v2/transactions por conta, 120 dias, todas as páginas
   SVC -> SVC : cartão: fatura aberta, faturas futuras, parcelas e pendentes
   SVC -> SVC : categoria: memória do estabelecimento, depois a do provedor
   SVC -> DB : lote atômico: contas, cartão e lançamentos
-  SVC -> DB : débito de mesmo valor até 15 dias do vencimento marca a conta paga
+  SVC -> DB : débito de mesmo valor até 15 dias do vencimento marca a conta paga\n(pessoais primeiro, depois as da Nossa banca)
   SVC -> DB : registra a consulta na trilha (resultado, sem valores)
 end
 SVC -> DB : libera a conexão

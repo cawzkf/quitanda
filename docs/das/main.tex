@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.2}
+\versao{Versão 1.3}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -41,7 +41,8 @@ Objetivos específicos:
 \begin{enumerate}[leftmargin=1.6em]
   \item Conectar conta corrente e cartão de crédito por Open Finance, com consentimento dado no app do banco e credenciais do agregador restritas ao servidor.
   \item Sincronizar fatura aberta, faturas futuras, parcelas e compras pendentes do cartão, e reconhecer o pagamento de contas pelo débito no banco.
-  \item Dar à pessoa controle do consentimento: painel com instituição, validade e escopo, bloqueio ao vencer, revogação com descarte opcional e histórico de acessos imutável.
+  \item Dar à pessoa controle do consentimento: confirmação explícita na Quitanda, painel com instituição, validade e escopo, bloqueio e apagamento automático ao vencer, revogação com descarte opcional e histórico de acessos imutável.
+  \item Garantir os direitos do titular, inclusive a exclusão da conta e dos dados pela própria interface.
   \item Separar registros pessoais (\emph{Minha banca}) e compartilhados (\emph{Nossa banca}), com isolamento imposto pelo servidor.
   \item Oferecer login por passkey, leitura de boleto no navegador e simulação de compras planejadas.
 \end{enumerate}
@@ -67,7 +68,7 @@ O \textbf{Quitanda} é uma aplicação de organização financeira pessoal e do 
 \toprule
 \cab{Jornada} & \cab{Descrição} \\
 \midrule
-Conectar banco & Token curto emitido pelo servidor, widget da Pluggy, consentimento no app do banco e primeira sincronização. \\
+Conectar banco & Token curto emitido pelo servidor, widget da Pluggy, consentimento no app do banco, confirmação explícita na Quitanda e primeira sincronização. \\
 Ver a situação do mês & Saldo, limite diário, reservas de contas e de dívidas, gastos por categoria e andamento da quitação. \\
 Acompanhar o cartão & Fatura aberta, faturas futuras já comprometidas pelas parcelas, compras pendentes, limite e dívida. \\
 Pagar contas & Cadastro manual ou pelo boleto; baixa automática quando o débito aparece no banco. \\
@@ -76,6 +77,7 @@ Compartilhar & Convite de uso único para a Nossa banca; conexões bancárias co
 Gerenciar consentimentos & Painel em Ajustes com instituição, data de concessão, validade, escopo e situação; aviso quando faltam até 30 dias. \\
 Ver histórico de acessos & Lista de concessões, consultas, revogações, vencimentos, dados apagados e tentativas negadas. \\
 Desconectar & Revogação do consentimento no provedor, com opção de apagar os dados importados daquela conexão. \\
+Excluir a conta & Com senha e confirmação digitada, revoga as conexões bancárias e apaga a conta e os dados da pessoa. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -94,9 +96,9 @@ A integração usa a Pluggy, agregador que conecta aplicações às instituiçõ
 \midrule
 RF03: sem credencial bancária na plataforma & Atende. Consentimento dado no app do banco; o servidor confere o dono da conexão antes de associar (Seção~\ref{sec:sequencia}). \\
 RF02: escopo e prazo do consentimento & Atende. Data de concessão, validade e escopo vêm do provedor e ficam registrados na conexão (RF04). \\
-RF04: confirmação explícita & Atende de outra forma: a confirmação ocorre no widget e no app do banco; não há etapa extra de confirmação dentro do Quitanda. \\
+RF04: confirmação explícita & Atende. Depois da autorização no banco, a tela Confirmar compartilhamento mostra instituição, dados lidos, validade e finalidade; sem a confirmação, o servidor não ativa a conexão (RF03). \\
 RF05: revogação a qualquer momento & Atende. Desconectar revoga o consentimento no provedor e interrompe as consultas (RF06). \\
-RF06: expiração com descarte & Atende em parte. Vencido, o consentimento bloqueia novas consultas; o descarte é oferecido ao desconectar, não automático no vencimento. \\
+RF06: expiração com descarte & Atende. Vencido, o consentimento bloqueia novas consultas e, com a preferência ligada por padrão, os dados importados daquela conexão são apagados automaticamente (RF05). \\
 RF07: painel de consentimentos & Atende. Instituição, concessão, validade, escopo e situação em Ajustes (RF04). \\
 RF10 e RNF06: trilha de auditoria imutável & Atende. A trilha só aceita inserção; o próprio banco de dados recusa alteração e exclusão de registros (RF07). \\
 RNF01: cifragem em repouso & Em implantação, junto com a migração de infraestrutura (Seção~\ref{sec:ambientes}). \\
@@ -129,7 +131,7 @@ Assinatura anual & Mesmo acesso da mensal, com desconto em relação a doze mens
 
 \textbf{Preço.} Os valores ainda serão definidos. Os fatores de custo que orientam o preço são o custo por conexão no agregador Open Finance em produção, a infraestrutura e o suporte.
 
-\textbf{Arquitetura da cobrança.} A cobrança ainda não está implementada e entra no roteiro (Seção~\ref{sec:proximos}). A cobrança recorrente será delegada a um gateway de pagamento externo. O Quitanda guardará apenas a situação da assinatura e o plano, nunca dados de cartão de pagamento, o que reduz o escopo de segurança e de LGPD da aplicação. A conexão bancária passa a ser liberada conforme o plano (RF14).
+\textbf{Arquitetura da cobrança.} A cobrança ainda não está implementada e entra no roteiro (Seção~\ref{sec:proximos}). A cobrança recorrente será delegada a um gateway de pagamento externo. O Quitanda guardará apenas a situação da assinatura e o plano, nunca dados de cartão de pagamento, o que reduz o escopo de segurança e de LGPD da aplicação. A conexão bancária passa a ser liberada conforme o plano (RF15).
 
 % ===========================================================================
 \section{Pesquisa técnica}
@@ -142,7 +144,7 @@ O compartilhamento no Open Finance é iniciado pelo cliente e depende do consent
 
 \subsection{Fase 2: segurança e leis}
 
-A LGPD (Lei n\textsuperscript{o} 13.709/2018) orienta três decisões detalhadas na Seção~\ref{sec:lgpd}: minimização (sem senha bancária, sem número completo de cartão, arquivos lidos no navegador), segregação por titular (conexões sempre pessoais, Nossa banca só com o que cada um escolhe compartilhar) e segredos fora do navegador (chaves do agregador apenas no servidor). O controle do consentimento pelo titular (painel, vencimento, revogação com descarte e histórico de acessos) materializa os direitos de informação, revogação e eliminação.
+A LGPD (Lei n\textsuperscript{o} 13.709/2018) orienta três decisões detalhadas na Seção~\ref{sec:lgpd}: minimização (sem senha bancária, sem número completo de cartão, arquivos lidos no navegador), segregação por titular (conexões sempre pessoais, Nossa banca só com o que cada um escolhe compartilhar) e segredos fora do navegador (chaves do agregador apenas no servidor). O controle do consentimento pelo titular (painel, vencimento, revogação com descarte e histórico de acessos) materializa os direitos de informação, revogação e eliminação; a exclusão de conta pela interface atende ao direito de eliminação do art.~18.
 
 \subsection{Fase 3: integração na prática}
 
@@ -175,18 +177,19 @@ Fase 3 & Contrato da API do provedor (cursor, conexão, validade e escopo do con
 \midrule
 RF01 & A pessoa deve se autenticar antes de qualquer operação, por senha (12 a 128 caracteres) ou por passkey, com sessão persistida no servidor. \\
 RF02 & O sistema deve separar registros pessoais (Minha banca) e compartilhados (Nossa banca), com convite de uso único válido por sete dias. \\
-RF03 & A conexão bancária deve ocorrer por Open Finance, com consentimento no app da instituição; a aplicação nunca coleta credenciais bancárias. \\
+RF03 & A conexão bancária deve ocorrer por Open Finance, com consentimento no app da instituição e confirmação explícita na Quitanda (instituição, dados lidos, validade e finalidade) antes da ativação; recusar revoga o consentimento sem importar dados. A aplicação nunca coleta credenciais bancárias. \\
 RF04 & O sistema deve oferecer painel de consentimentos com instituição, data de concessão, validade, escopo autorizado e situação, avisando quando faltarem até 30 dias para o vencimento. \\
-RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida, deixar de consultar o banco e registrar o evento. \\
+RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida, deixar de consultar o banco, registrar o evento e, se a preferência ``Apagar dados quando o consentimento vencer'' estiver ligada (padrão), apagar os dados importados daquela conexão. \\
 RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o consentimento no provedor, com opção de apagar contas, cartão e lançamentos importados daquela conexão. \\
 RF07 & Todo acesso a dado bancário deve gerar registro em trilha de auditoria com instituição, escopo, resultado e data, consultável na tela Histórico de acessos. \\
 RF08 & O sistema deve sincronizar conta corrente e cartão de crédito sob demanda, periodicamente e por aviso do provedor (webhook). \\
 RF09 & O sistema deve exibir fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes do cartão. \\
 RF10 & O sistema deve calcular saldo, limite diário e reservas sem contar duas vezes parcelas, pagamentos de fatura e aplicações em investimento. \\
-RF11 & Uma conta a pagar deve ser marcada como paga quando um débito de mesmo valor aparecer no banco até 15 dias do vencimento. \\
+RF11 & Uma conta a pagar, pessoal ou da Nossa banca, deve ser marcada como paga quando um débito de mesmo valor aparecer no banco de quem sincroniza até 15 dias do vencimento; as pessoais têm prioridade. \\
 RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e preencher valor e vencimento. \\
 RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos). \\
-RF14 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
+RF14 & A pessoa deve poder excluir a própria conta pela interface, com senha e confirmação digitada; as conexões bancárias são revogadas antes, e nada é apagado se a revogação falhar. \\
+RF15 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -206,7 +209,7 @@ RNF04 & Segurança & Alterações aceitas só da própria origem; tamanho de req
 RNF05 & Privacidade & Minimização: sem senha bancária, cartão só com os quatro últimos dígitos, arquivos lidos no navegador e não armazenados. \\
 RNF06 & Conformidade & Trilha de auditoria imutável, protegida no próprio banco de dados contra alteração e exclusão, cobrindo concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições. \\
 RNF07 & Disponibilidade & Contêiner com verificação de saúde e reinício automático; sincronização tudo ou nada, sem gravação parcial. \\
-RNF08 & Custo e usabilidade & Executa num servidor pequeno; navegação adaptada ao celular e login por biometria. \\
+RNF08 & Custo e usabilidade & Executa num servidor pequeno; navegação adaptada ao celular, login por biometria e tema claro, escuro ou do sistema, escolhido já na tela de entrada. \\
 RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, interface ou banco; o mesmo código de API roda em servidor próprio e, como alternativa, no Cloudflare. \\
 \bottomrule
 \end{tabularx}
@@ -222,16 +225,17 @@ RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, interfac
 \midrule
 RF01, RNF02 & Figura~\ref{fig:passkey} (passkey) & Rotas de autenticação e de passkeys \\
 RF02 & Figura~\ref{fig:dados} (entidades) & Resolução de banca e rotas de bancas \\
-RF03, RNF03 & Figura~\ref{fig:conexao} (sequência) & Rotas bancárias, cliente Pluggy \\
+RF03, RNF03 & Figura~\ref{fig:conexao} (sequência) & Tela de confirmação, rotas bancárias, cliente Pluggy \\
 RF04 & Figura~\ref{fig:dados}, Seção~\ref{sec:api} & Painel de consentimentos \\
-RF05, RF06 & Figuras~\ref{fig:estados} e~\ref{fig:sincronizacao} & Serviço bancário (sincronização, revogação e descarte) \\
+RF05, RF06 & Figuras~\ref{fig:estados} e~\ref{fig:sincronizacao} & Serviço bancário (sincronização, revogação e descarte), preferência de privacidade \\
 RF07, RNF06 & Figuras~\ref{fig:sincronizacao} e~\ref{fig:dados} & Trilha de auditoria, tela Histórico de acessos \\
 RF08, RF09 & Figura~\ref{fig:sincronizacao} & Serviço bancário \\
 RF10 & Seção~\ref{sec:decisoes} (decisões) & Domínio compartilhado \\
 RF11 & Figura~\ref{fig:sincronizacao} & Serviço bancário (baixa automática de contas) \\
 RF12, RNF05 & Figura~\ref{fig:componentes} & Leitores no navegador, regras de boleto \\
 RF13 & Figura~\ref{fig:desejo} (atividade) & Telas de Plano, Projeção e Desejos \\
-RF14 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
+RF14 & Seção~\ref{sec:lgpd} (LGPD) & Exclusão de conta \\
+RF15 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
 RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Aplicação em contêiner no servidor próprio \\
 RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador de banco \\
 \bottomrule
@@ -290,13 +294,13 @@ O Quitanda roda em servidor próprio, numa imagem de contêiner que reúne a API
 O fluxo cobre as três etapas do Open Finance: \textbf{consentimento}, \textbf{autenticação} na instituição e \textbf{confirmação} do vínculo na aplicação (Figura~\ref{fig:conexao}).
 
 \begin{destaque}{Ponto de conformidade}
-As etapas 12 e 13 impedem que alguém associe à própria conta o consentimento de outra pessoa. O servidor relê a conexão na Pluggy e só a grava se ela tiver sido criada para o login que fez o pedido e se a instituição for do ambiente certo: instituições fictícias no Sandbox, Open Finance regulado em produção. Em caso contrário, nada é gravado e a tentativa é registrada como acesso negado na trilha de auditoria.
+A etapa 11 impede que alguém associe à própria conta o consentimento de outra pessoa: o servidor relê a conexão na Pluggy e só segue se ela tiver sido criada para o login que fez o pedido e se a instituição for do ambiente certo (fictícias no Sandbox, Open Finance regulado em produção). Caso contrário, a tentativa é registrada como acesso negado. As etapas 12 e 13 são a confirmação explícita: a tela Confirmar compartilhamento mostra instituição, dados que serão lidos, validade e finalidade (somente leitura), e o servidor recusa ativar a conexão sem essa confirmação. Recusar revoga o consentimento no agregador, não importa nada e fica registrado na trilha. A reconexão de um banco já ativo não pede nova confirmação.
 \end{destaque}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{diagramas/seq-conexao.png}
-\caption{Sequência da conexão bancária com consentimento no app do banco (RF03, RF07, RNF03).}
+\caption{Sequência da conexão bancária com consentimento no banco e confirmação na Quitanda (RF03, RF07, RNF03).}
 \label{fig:conexao}
 \end{figure}
 
@@ -304,7 +308,7 @@ As etapas 12 e 13 impedem que alguém associe à própria conta o consentimento 
 \section{Ciclo de vida da conexão bancária}
 \label{sec:estados}
 
-A conexão guarda a situação informada pelo provedor, a data de concessão, a validade e o escopo autorizado do consentimento. Só uma conexão atualizada, com consentimento válido e execução bem-sucedida no provedor, importa dados. Se a validade passou, a sincronização marca a conexão como vencida, não consulta o banco e registra o vencimento. Desconectar revoga o consentimento; com a opção de apagar, a conexão perde contas, cartão e lançamentos importados, e registros manuais e contas a pagar continuam. Cada transição gera um registro na trilha de auditoria (Figura~\ref{fig:estados}).
+Depois da autorização no banco, a conexão fica com confirmação pendente até a pessoa escolher Confirmar e ativar ou Recusar e revogar. Ativa, ela guarda a situação informada pelo provedor, a data de concessão, a validade e o escopo autorizado do consentimento. Só uma conexão atualizada, com consentimento válido e execução bem-sucedida no provedor, importa dados. Se a validade passou, a sincronização marca a conexão como vencida, não consulta o banco e registra o vencimento; com a preferência ``Apagar dados quando o consentimento vencer'' ligada (padrão), os dados importados daquela conexão são apagados e o apagamento entra na trilha. A preferência pode ser desligada em Ajustes, mantendo o histórico. Desconectar revoga o consentimento; com a opção de apagar, a conexão perde contas, cartão e lançamentos importados, e registros manuais e contas a pagar continuam. Cada transição gera um registro na trilha de auditoria (Figura~\ref{fig:estados}).
 
 \begin{destaque}{Trilha de auditoria imutável}
 A trilha registra concessão, cada consulta com resultado, revogação, vencimento, dados apagados e tentativas negadas, com instituição, escopo, resultado e data. Não guarda valores, descrições nem números de conta. O próprio banco de dados recusa alteração e exclusão desses registros, então nem a aplicação consegue reescrever o histórico. A pessoa consulta os eventos em Ajustes, Histórico de acessos.
@@ -313,7 +317,7 @@ A trilha registra concessão, cada consulta com resultado, revogação, vencimen
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\linewidth]{diagramas/estados-conexao.png}
-\caption{Máquina de estados da conexão; apenas ATUALIZADA com consentimento válido habilita importação (RF05, RF06).}
+\caption{Máquina de estados da conexão, da confirmação ao apagamento; apenas ATUALIZADA habilita importação (RF03, RF05, RF06).}
 \label{fig:estados}
 \end{figure}
 
@@ -321,7 +325,7 @@ A trilha registra concessão, cada consulta com resultado, revogação, vencimen
 \section{Sincronização de conta e cartão (diagrama de sequência)}
 \label{sec:sincronizacao}
 
-A sincronização reserva a conexão para evitar execuções simultâneas, lê a conexão no provedor e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo num único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
+A sincronização reserva a conexão para evitar execuções simultâneas, lê a conexão no provedor e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali e, com a preferência ligada, apaga os dados importados daquela conexão. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo num único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, primeiro as pessoais e depois as da Nossa banca, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
 
 \begin{figure}[H]
 \centering
@@ -357,7 +361,7 @@ O servidor emite um desafio de uso único com validade curta; o aparelho assina 
 % ===========================================================================
 \section{Modelagem de entidades do domínio}
 
-Cada registro pertence a uma banca: sem espaço associado, é da Minha banca; com espaço, da Nossa banca. Lançamentos apontam para a conta bancária de origem quando vêm do Open Finance, e o cartão sincronizado aponta para a conta de crédito correspondente. Valores são centavos inteiros. A conexão bancária guarda validade e escopo do consentimento, e a trilha de auditoria só aceita inserção. O esquema tem 21 tabelas, evoluídas por 15 migrações aditivas aplicadas automaticamente; a Figura~\ref{fig:dados} mostra as principais.
+Cada registro pertence a uma banca: sem espaço associado, é da Minha banca; com espaço, da Nossa banca. Lançamentos apontam para a conta bancária de origem quando vêm do Open Finance, e o cartão sincronizado aponta para a conta de crédito correspondente. Valores são centavos inteiros. A conexão bancária guarda validade e escopo do consentimento, e a trilha de auditoria só aceita inserção. O esquema tem 21 tabelas, evoluídas por 16 migrações aditivas aplicadas automaticamente; a Figura~\ref{fig:dados} mostra as principais.
 
 \begin{figure}[H]
 \centering
@@ -384,7 +388,9 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \small POST & \small\texttt{/api/spaces}, \texttt{/api/invites}, \texttt{/api/invites/accept} & \small Cria a Nossa banca, gera e aceita convite (RF02). \\
 \small GET & \small\texttt{/api/state} & \small Estado do mês da banca: saldo, contas, cartões, plano (RF10). \\
 \small POST & \small\texttt{/api/banking/connect-token} & \small Emite token curto para o widget (RF03). \\
-\small POST & \small\texttt{/api/banking/connections} & \small Associa a conexão ao login, registra a concessão e sincroniza (RF03). \\
+\small GET & \small\texttt{/api/banking/items/\{id\}} & \small Dados da tela de confirmação: instituição, escopo e validade (RF03). \\
+\small POST & \small\texttt{/api/banking/items/\{id\}/reject} & \small Recusa: revoga o consentimento e registra na trilha (RF03). \\
+\small POST & \small\texttt{/api/banking/connections} & \small Ativa a conexão; exige confirmação explícita na primeira vez; registra a concessão e sincroniza (RF03). \\
 \small GET & \small\texttt{/api/banking/connections} & \small Conexões com concessão, validade, escopo e situação (RF04). \\
 \small POST & \small\texttt{/api/banking/connections/\{id\}/sync} & \small Sincroniza sob demanda; vencido não consulta o banco (RF05, RF08). \\
 \small DELETE & \small\texttt{/api/banking/connections/\{id\}} & \small Revoga o consentimento no provedor, com opção de apagar os dados importados (RF06). \\
@@ -393,10 +399,12 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \small POST & \small\texttt{/api/bills}, \texttt{/api/bills/\{id\}/pay} & \small Cria e confirma pagamento de conta (RF11). \\
 \small PATCH & \small\texttt{/api/entries/\{id\}/category} & \small Corrige categoria e memoriza o estabelecimento. \\
 \small POST & \small\texttt{/api/wishes}, \texttt{/api/wishes/\{id\}/bought} & \small Cadastra desejo e marca como comprado (RF13). \\
+\small GET, PATCH & \small\texttt{/api/privacy} & \small Consulta e altera a preferência de apagamento no vencimento (RF05). \\
+\small POST & \small\texttt{/api/account/delete} & \small Exclui a conta com senha; revoga as conexões antes (RF14). \\
 \small GET & \small\texttt{/api/export} & \small Exporta em JSON o estado da banca selecionada. \\
 \end{longtable}
 
-Erros seguem código HTTP com corpo JSON padronizado: 401 para sessão ausente ou vencida, 403 para origem não autorizada ou conexão de outro login, 409 para conexão já em sincronização ou estado incompatível, 413 para requisição grande demais, 422 para período com volume acima do suportado, 429 para excesso de tentativas e 502 para dado inválido devolvido pelo provedor.
+Erros seguem código HTTP com corpo JSON padronizado: 400 para dado inválido ou ativação sem confirmação, 401 para sessão ausente ou vencida, 403 para origem não autorizada ou conexão de outro login, 409 para conexão já em sincronização ou estado incompatível, 413 para requisição grande demais, 422 para período com volume acima do suportado, 429 para excesso de tentativas e 502 para falha do provedor, inclusive na revogação durante a exclusão de conta, caso em que nada é apagado.
 
 % ===========================================================================
 \section{Segurança e conformidade com a LGPD}
@@ -412,8 +420,9 @@ Base legal (LGPD, art.~7\textsuperscript{o}) & Consentimento do titular registra
 Finalidade e adequação & Dados bancários usados só para saldo, fatura, categorias e contas da própria pessoa. \\
 Minimização & Sem senha bancária, número completo de cartão ou CVV; cartão só com os quatro últimos dígitos; PDFs lidos no navegador e não enviados. \\
 Transparência & Painel de consentimentos com instituição, concessão, validade, escopo e situação, e Histórico de acessos (RF04, RF07). \\
-Direito de revogação & Desconectar revoga o consentimento no provedor (RF06). \\
-Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas (RF05); ao desconectar, a pessoa pode apagar contas, cartão e lançamentos daquela conexão (RF06). \\
+Direito de revogação & Desconectar revoga o consentimento no provedor (RF06); recusar na confirmação revoga antes de qualquer importação (RF03). \\
+Direitos do titular (art.~18) & Acesso pelo painel e pelo Histórico de acessos, portabilidade pela exportação em JSON e eliminação pela exclusão de conta: revoga as conexões, apaga lançamentos, contas, cartões, desejos, configurações, biometria e sessões; a Nossa banca passa ao outro integrante, se houver; a trilha de auditoria permanece sem dados pessoais (RF14). \\
+Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas e, por padrão, os dados importados são apagados (RF05); ao desconectar, a pessoa pode apagar contas, cartão e lançamentos daquela conexão (RF06). \\
 Segregação entre pessoas & Conexões sempre pessoais; a API filtra cada consulta por dono ou pelo espaço do qual o login é membro; só o autor altera um registro. \\
 Segurança (art.~46) & HTTPS, senha com scrypt, sessão \texttt{HttpOnly} com hash no banco, passkeys, checagem de origem, limites de tentativa, política de conteúdo que só libera o próprio domínio e o widget da Pluggy. Reforço da proteção dos dados armazenados em implantação. \\
 Credenciais & Chaves da Pluggy em segredos do servidor; o navegador recebe apenas token curto. \\
@@ -445,6 +454,9 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Sincronização tudo ou nada & \small Gravar conta a conta & \small Falha no meio não deixa dados pela metade; a reserva da conexão impede sincronizar e desconectar ao mesmo tempo. \\
 \small Memória por estabelecimento & \small Palavra-chave fixa & \small A correção de categoria vale para as próximas compras da mesma loja, reconhecida por nome normalizado. \\
 \small Arquivos no navegador & \small Upload ao servidor & \small Menos dado sensível no servidor e nenhum arquivo armazenado. \\
+\small Confirmação na Quitanda além do banco & \small Confiar só na autorização do banco & \small A pessoa vê, no próprio Quitanda, o que será lido, por quanto tempo e para quê, e pode recusar antes de qualquer importação. \\
+\small Apagamento no vencimento ligado por padrão & \small Apagar só a pedido & \small Minimização por padrão; quem prefere manter o histórico desliga em Ajustes. \\
+\small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
 \small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
@@ -473,7 +485,8 @@ Concorrência e atomicidade & Alta & Sincronização, webhook e desconexão pode
 Isolamento entre bancas & Média & Toda consulta precisa respeitar dono e espaço, inclusive com parâmetros manipulados. \\
 Passkeys & Média & Domínio, origem e desafio de uso único precisam bater entre navegador e servidor. \\
 Leitura de boleto & Média & Dígitos verificadores e fator de vencimento reiniciado em 22/02/2025. \\
-Consentimento e auditoria & Média & Vencimento, revogação, descarte e registro precisam acontecer juntos, sem perder evento em caso de erro. \\
+Consentimento e auditoria & Média & Confirmação, vencimento, revogação, descarte e registro precisam acontecer juntos, sem perder evento em caso de erro. \\
+Exclusão de conta & Média & Revogar fora antes de apagar dentro, transferir a Nossa banca e preservar a trilha sem dados pessoais. \\
 Adaptador de banco & Baixa & Implementa só as operações de banco que a API usa. \\
 \bottomrule
 \end{tabularx}
@@ -511,7 +524,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 62 testes: 61 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. O teste de consentimento cobre validade e escopo gravados, consentimento vencido sem consulta ao banco, apagamento dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 63 testes: 62 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -547,15 +560,13 @@ A suíte automatizada tem 62 testes: 61 aprovados, nenhuma falha e 1 opcional, q
 \midrule
 R01 & Acesso a bancos reais depende de contrato comercial com o agregador & Média & Demonstração em Sandbox; o servidor já restringe produção a Open Finance regulado. \\
 R02 & Janela de 120 dias, até 12 contas e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
-R03 & Baixa automática de contas só na Minha banca & Baixa & Contas da Nossa banca são confirmadas manualmente; extensão prevista no roteiro. \\
-R04 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
-R05 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
-R06 & Descarte não é automático no vencimento & Baixa & Vencido não consulta o banco; o painel avisa e oferece desconectar com apagamento. \\
+R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
+R04 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Verificação de e-mail, recuperação de senha por e-mail e exclusão de conta pela interface ainda não estão disponíveis. Desempenho e custo em carga real ainda serão medidos.
+\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Verificação de e-mail e recuperação de senha por e-mail ainda não estão disponíveis. Desempenho e custo em carga real ainda serão medidos.
 
 % ===========================================================================
 \section{Roteiro de demonstração}
@@ -568,7 +579,8 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {\item Clicar em \emph{Criar conta} e cadastrar uma conta de teste.
    \item Abrir \emph{Ajustes} e clicar em \emph{Conectar banco}.
    \item No widget, escolher \emph{Pluggy Bank} e entrar com \texttt{user-ok} e \texttt{password-ok}.
-   \item Esperar o widget fechar e abrir \emph{Visão geral} e \emph{Cartões}.}
+   \item Na tela \emph{Confirmar compartilhamento}, conferir instituição, dados, validade e finalidade e clicar em \emph{Confirmar e ativar}.
+   \item Abrir \emph{Visão geral} e \emph{Cartões}.}
   {Conexão listada em \emph{Ajustes}; saldo da Visão geral pelo banco; cartão fictício com limite e fatura em \emph{Cartões}.}
   {DevTools, aba Network: \texttt{POST /api/banking/connections} com status 201 e \texttt{imported} maior que 0.}
   {Pluggy Bank (Sandbox), \texttt{user-ok} / \texttt{password-ok}.}
@@ -654,6 +666,25 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {Network: \texttt{DELETE} da conexão com status 200 e resposta com a contagem de dados apagados.}
   {Conta do QA-01.}
 
+\casoqa{QA-12}{Recusar o compartilhamento (falha esperada da conexão)}
+  {Conta de teste nova, sem banco conectado.}
+  {\item Em \emph{Ajustes}, clicar em \emph{Conectar banco} e autorizar o Pluggy Bank como no QA-01.
+   \item Na tela \emph{Confirmar compartilhamento}, clicar em \emph{Recusar e revogar}.
+   \item Abrir \emph{Ajustes} e o \emph{Histórico de acessos}.}
+  {Nenhuma conexão listada e nenhum lançamento importado; histórico mostra ``Consentimento revogado''.}
+  {Network: \texttt{POST /api/banking/items/\{id\}/reject} com status 200 e nenhum \texttt{POST /api/banking/connections}.}
+  {Pluggy Bank (Sandbox).}
+
+\casoqa{QA-13}{Excluir a conta}
+  {Conta de teste com banco conectado (QA-01).}
+  {\item Em \emph{Ajustes}, em \emph{Excluir minha conta}, clicar em \emph{Excluir}.
+   \item Informar a senha atual e digitar outra palavra no campo de confirmação; clicar em \emph{Excluir conta e dados}.
+   \item Corrigir o campo para \texttt{EXCLUIR} e clicar de novo.
+   \item Tentar entrar com o mesmo e-mail e senha.}
+  {Com a palavra errada, aparece ``Digite EXCLUIR para confirmar.'' e nada é apagado. Com \texttt{EXCLUIR}, a sessão termina e o login seguinte é recusado.}
+  {Network: \texttt{POST /api/account/delete} com status 200; o login seguinte retorna 401.}
+  {Conta de teste descartável.}
+
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L{1.5cm}Ycc@{}}
@@ -671,6 +702,8 @@ QA-08 & Regressão: privacidade entre bancas & $\square$ & $\square$ \\
 QA-09 & Painel de consentimento & $\square$ & $\square$ \\
 QA-10 & Histórico de acessos & $\square$ & $\square$ \\
 QA-11 & Desconectar e apagar os dados & $\square$ & $\square$ \\
+QA-12 & Recusar o compartilhamento & $\square$ & $\square$ \\
+QA-13 & Excluir a conta & $\square$ & $\square$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -681,10 +714,9 @@ QA-11 & Desconectar e apagar os dados & $\square$ & $\square$ \\
 
 \begin{enumerate}[leftmargin=1.6em]
   \item Concluir a migração de infraestrutura, com reforço da proteção dos dados armazenados e redundância de backups.
-  \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF14).
+  \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
-  \item Estender a baixa automática de contas à Nossa banca, respeitando que a conexão bancária é pessoal.
-  \item Oferecer recuperação de acesso por e-mail e exclusão de conta pela interface.
+  \item Oferecer verificação de e-mail e recuperação de acesso por e-mail.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
 

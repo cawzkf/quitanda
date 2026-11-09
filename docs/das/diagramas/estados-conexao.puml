@@ -3,26 +3,25 @@
 !include prisma-skin.iuml
 hide empty description
 
-state "ASSOCIADA" as ASSOC
-state "ATUALIZADA\n(UPDATED)" as UPD
-state "ERRO\n(sem SUCCESS)" as ERR <<erro>>
-state "PENDENTE NO\nPROVEDOR" as PEND <<erro>>
-state "DESATUALIZADA\n(OUTDATED)" as OUT <<erro>>
-state "EXPIRADA\n(EXPIRED)" as EXP <<erro>>
-state "DESCONECTADA" as DISC
+state "CONFIRMAÇÃO\nPENDENTE" as CONF
+state "ATUALIZADA\n(ativa)" as UPD
+state "ERRO NO\nPROVEDOR" as ERR <<erro>>
+state "DESATUALIZADA" as OUT <<erro>>
+state "VENCIDA" as EXP <<erro>>
+state "REVOGADA" as DISC
 state "DADOS\nAPAGADOS" as PURG <<erro>>
 
-[*] -right-> ASSOC : item validado
-ASSOC -right-> UPD : sincroniza
-UPD -down-> ERR : execução falhou
-UPD -down-> PEND : item em outro status
-UPD -right-> OUT : item some no provedor
-UPD -up-> EXP : validade vencida\n(não consulta o banco)
-ERR -up-> UPD : reconectar e sincronizar
-PEND -up-> UPD : reconectar e sincronizar
-EXP --> UPD : reconectar renova\no consentimento
-UPD --> DISC : titular desconecta\n(de qualquer estado)
-DISC --> PURG : apagar dados\n(opcional)
+[*] -down-> CONF : banco autoriza
+CONF -down-> UPD : Confirmar e ativar
+CONF -right-> DISC : Recusar e revogar\n(nada é importado)
+UPD -left-> ERR : falha no provedor
+ERR -right-> UPD : reconectar
+UPD -down-> OUT : conexão some\nno provedor
+UPD -down-> EXP : validade vencida\n(não consulta o banco)
+EXP -up-> UPD : reconectar renova
+UPD --> DISC : titular\ndesconecta
+EXP -down-> PURG : apagamento automático\n(preferência ligada)
+DISC -down-> PURG : apagar dados\n(opcional)
 DISC --> [*]
 PURG --> [*]
 @enduml

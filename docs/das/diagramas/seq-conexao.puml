@@ -11,20 +11,26 @@ participant "Instituição\nfinanceira" as BANCO
 participant "Base de conexões\ne auditoria" as DB
 
 SPA -> API : solicita conexão (Ajustes, Conectar banco)
-API -> PLG : troca client id e secret por API key
-API -> PLG : POST /connect_token (clientUserId = login)
-PLG --> API : token curto de conexão
-API --> SPA : token e conectores permitidos
+API -> PLG : obtém token curto vinculado ao login
+API --> SPA : token e instituições permitidas
 SPA -> WID : abre o widget com o token
 WID -> BANCO : redirecionamento para consentimento
 BANCO -> BANCO : titular autoriza no app do banco
 BANCO --> PLG : dados liberados em modo de leitura
-WID --> SPA : retorno com item.id
-SPA -> API : POST /api/banking/connections
-API -> PLG : GET /items/{id}
-API -> API : confere dono do item e ambiente
-API -> DB : grava conexão e registra "conexão concedida"
-API -> API : primeira sincronização (validade e escopo do consentimento)
-API -> DB : registra a consulta na trilha de auditoria
-API --> SPA : exibe contas, saldo, cartão e painel de consentimento
+WID --> SPA : retorno com a conexão autorizada
+SPA -> API : consulta a conexão antes de ativar
+API -> PLG : lê instituição, escopo e validade
+API -> API : confere dono e ambiente
+API --> SPA : tela Confirmar compartilhamento\n(instituição, dados lidos, validade, finalidade)
+alt Confirmar e ativar
+  SPA -> API : ativa com confirmação explícita
+  API -> DB : grava conexão e registra "consentimento concedido"
+  API -> API : primeira sincronização
+  API -> DB : registra a consulta na trilha
+  API --> SPA : contas, saldo, cartão e painel de consentimento
+else Recusar e revogar
+  SPA -> API : recusa o compartilhamento
+  API -> PLG : revoga o consentimento
+  API -> DB : registra a recusa na trilha (nada é importado)
+end
 @enduml
