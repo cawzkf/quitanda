@@ -615,6 +615,11 @@ test('sincronização: débito do banco com o valor da conta a pagar marca a con
   bill.run('english', 'Inglês', 29_211, date)
   bill.run('rent', 'Aluguel', 29_211, date)
   bill.run('far', 'Faculdade', 52_000, date)
+  sqlite
+    .prepare(
+      "INSERT INTO bills(id,owner_id,space_id,description,category,amount,due_date) VALUES ('shared','bob','home','Internet','Moradia',9_990,?)",
+    )
+    .run(date)
   const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
   const connection = await ownedConnection(db, 'b-conn', 'alice')
   const client = {
@@ -647,6 +652,17 @@ test('sincronização: débito do banco com o valor da conta a pagar marca a con
         type: 'DEBIT',
         status: 'POSTED',
       },
+      {
+        id: 'internet',
+        providerId: 'internet',
+        accountId: 'b-acc',
+        description: 'Pagamento de conta',
+        amount: -99.9,
+        date,
+        currencyCode: 'BRL',
+        type: 'DEBIT',
+        status: 'POSTED',
+      },
     ],
   }
 
@@ -659,8 +675,9 @@ test('sincronização: débito do banco com o valor da conta a pagar marca a con
     .prepare('SELECT id FROM bills WHERE paid_entry_id IS NOT NULL ORDER BY id')
     .all()
     .map((row) => row.id)
-  assert.equal(paid.length, 1)
-  assert.ok(['english', 'rent'].includes(String(paid[0])))
+  assert.equal(paid.length, 2)
+  assert.ok(paid.includes('shared'))
+  assert.ok(paid.some((id) => ['english', 'rent'].includes(String(id))))
   assert.equal(
     sqlite.prepare("SELECT category FROM entries WHERE description='Pagamento de boleto'").get()
       ?.category,
@@ -728,7 +745,7 @@ test('consentimento: validade e escopo gravados, vencido não consulta, apagar d
   }
   expiresAt = new Date(Date.now() - 86_400_000).toISOString()
   const expired = await syncConnection(env, await ownedConnection(db, 'c-conn', 'alice'), client)
-  const purged = await purgeConnectionData(db, 'c-conn', 'alice')
+  const purgedAgain = await purgeConnectionData(db, 'c-conn', 'alice')
   const actions = sqlite
     .prepare('SELECT action,result FROM audit_events ORDER BY created_at,rowid')
     .all()
@@ -742,12 +759,52 @@ test('consentimento: validade e escopo gravados, vencido não consulta, apagar d
   })
   assert.equal(expired.status, 'EXPIRED')
   assert.equal(accountsRead, 1)
-  assert.deepEqual(purged, { entries: 1, accounts: 1 })
+  assert.deepEqual(purgedAgain, { entries: 0, accounts: 0 })
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM entries').get()?.n, 0)
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM bank_accounts').get()?.n, 0)
-  assert.deepEqual(actions, ['sync:ok', 'expire:ok'])
+  assert.deepEqual(actions, ['sync:ok', 'expire:ok', 'purge:ok'])
   assert.throws(() => sqlite.exec("UPDATE audit_events SET result='error'"), /append-only/)
   assert.throws(() => sqlite.exec('DELETE FROM audit_events'), /append-only/)
+})
+
+test('exclusão de conta: apaga os dados da pessoa, passa a banca para o outro integrante e mantém a auditoria', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const { deleteAccount } = await import('../worker/routes/account.ts')
+  sqlite.exec(`
+    INSERT INTO entries(id,owner_id,kind,description,category,amount,date) VALUES ('a-entry','alice','expense','Mercado','Mercado',1000,'2026-11-01');
+    INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date) VALUES ('a-shared','alice','home','expense','Feira','Mercado',2000,'2026-11-01');
+    INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date) VALUES ('b-shared','bob','home','expense','Luz','Moradia',3000,'2026-11-01');
+    INSERT INTO cards(id,owner_id,name,due_day) VALUES ('a-card','alice','Cartão',10);
+    INSERT INTO bills(id,owner_id,description,category,amount,due_date) VALUES ('a-bill','alice','Inglês','Educação',29211,'2026-11-05');
+    INSERT INTO wishes(id,owner_id,name,price,target_date) VALUES ('a-wish','alice','PS5',380000,'2026-11-27');
+    INSERT INTO settings(subject,budget) VALUES ('user:alice',117000);
+    INSERT INTO passkeys(id,user_id,public_key,name) VALUES ('a-key','alice','x','Windows');
+  `)
+
+  // Act
+  await deleteAccount(db, { DB: db } as Env, 'alice')
+
+  // Assert
+  const count = (sql: string) => sqlite.prepare(sql).get()?.n
+  assert.equal(count("SELECT COUNT(*) AS n FROM users WHERE id='alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM entries WHERE owner_id='alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM entries WHERE owner_id='bob'"), 1)
+  assert.equal(count("SELECT COUNT(*) AS n FROM cards WHERE owner_id='alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM bills WHERE owner_id='alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM wishes WHERE owner_id='alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM settings WHERE subject='user:alice'"), 0)
+  assert.equal(count("SELECT COUNT(*) AS n FROM passkeys WHERE user_id='alice'"), 0)
+  assert.equal(sqlite.prepare("SELECT owner_id FROM spaces WHERE id='home'").get()?.owner_id, 'bob')
+  assert.equal(
+    sqlite.prepare("SELECT role FROM members WHERE space_id='home' AND user_id='bob'").get()?.role,
+    'owner',
+  )
+  assert.equal(
+    count("SELECT COUNT(*) AS n FROM audit_events WHERE owner_id='alice' AND action='purge'"),
+    1,
+  )
 })
 
 test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {

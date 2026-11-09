@@ -14,12 +14,15 @@ import { BudgetForm } from '../components/FinancialForms'
 import { ImportForm } from '../components/ImportForm'
 import { BankConnections } from '../components/BankConnections'
 import { PasskeySettings } from '../components/PasskeySettings'
+import { PurgeOnExpiry } from '../components/PurgeOnExpiry'
 
 export default function Settings() {
   const { session, data, refreshSession, logout, mutate, notify } = useApp()
   const { banca } = useBanca()
   const [theme, setTheme] = useState<ThemePreference>(readTheme)
-  const [dialog, setDialog] = useState<'profile' | 'password' | 'budget' | 'import' | null>(null)
+  const [dialog, setDialog] = useState<
+    'profile' | 'password' | 'budget' | 'import' | 'delete' | null
+  >(null)
   const navigate = useNavigate()
   return (
     <>
@@ -61,6 +64,7 @@ export default function Settings() {
           <section className="prototype-panel">
             <h2>Privacidade e segurança</h2>
             <PasskeySettings />
+            <PurgeOnExpiry />
             <div className="settings-row">
               <div>
                 <strong>Conversa privada</strong>
@@ -154,6 +158,17 @@ export default function Settings() {
                 Sair da conta
               </Button>
             </div>
+            <div className="settings-row settings-danger">
+              <div>
+                <strong>Excluir minha conta</strong>
+                <small>
+                  Apaga seus dados e revoga as conexões bancárias. Não dá para desfazer.
+                </small>
+              </div>
+              <button className="settings-text-action" onClick={() => setDialog('delete')}>
+                Excluir
+              </button>
+            </div>
           </section>
         </div>
       </div>
@@ -182,6 +197,44 @@ export default function Settings() {
             </Field>
             <Field label="E-mail">
               <input type="email" value={session!.user.email} disabled />
+            </Field>
+          </AsyncForm>
+        </Modal>
+      )}
+      {dialog === 'delete' && (
+        <Modal title="Excluir minha conta?" onClose={() => setDialog(null)}>
+          <AsyncForm
+            submitLabel="Excluir conta e dados"
+            onCancel={() => setDialog(null)}
+            onSubmit={async (form) => {
+              if (value(form, 'confirm').trim().toUpperCase() !== 'EXCLUIR')
+                throw new Error('Digite EXCLUIR para confirmar.')
+              await api('/account/delete', 'POST', { password: value(form, 'password') })
+              window.location.assign('/')
+            }}
+          >
+            <p>Isto apaga de forma definitiva:</p>
+            <ul className="delete-account-list">
+              <li>seus lançamentos, contas a pagar, cartões, desejos e configurações;</li>
+              <li>as conexões bancárias, revogando o consentimento no banco;</li>
+              <li>sua biometria cadastrada e as sessões abertas.</li>
+            </ul>
+            <p className="muted">
+              Na Nossa banca, se houver outra pessoa, a banca passa para ela sem os seus registros.
+              O histórico de acessos é mantido por exigência de auditoria, sem dados pessoais.
+            </p>
+            <Field label="Senha atual">
+              <input
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+                minLength={12}
+                maxLength={128}
+              />
+            </Field>
+            <Field label='Digite "EXCLUIR" para confirmar'>
+              <input name="confirm" required autoComplete="off" />
             </Field>
           </AsyncForm>
         </Modal>

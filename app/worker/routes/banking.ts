@@ -15,7 +15,7 @@ import {
   sandbox,
   syncConnection,
 } from '../banking/service'
-import { audit, errorDetail, itemProducts } from '../banking/audit'
+import { audit, errorDetail, itemConsentExpiry, itemProducts } from '../banking/audit'
 
 export async function bankingRoutes(context: AuthorizedContext): Promise<Response | undefined> {
   const { db, env, path, method, user, request, url } = context
@@ -83,6 +83,50 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
         connectorIds: connectors.map((row) => row.id),
       })
     }
+    const review = path.match(/^\/api\/banking\/items\/([a-zA-Z0-9_-]{1,128})(\/reject)?$/)
+    if (review) {
+      await rateLimit(db, `bank-review:${user.id}`, 20, 60)
+      const item = await provider(env).getItem(review[1])
+      try {
+        checkItem(item, user.id, env)
+      } catch (error) {
+        await audit(db, {
+          ownerId: user.id,
+          institution: item.connector?.name,
+          action: 'denied',
+          result: 'denied',
+          detail: errorDetail(error),
+        })
+        throw error
+      }
+      const existing = await db
+        .prepare('SELECT id FROM bank_connections WHERE item_id=? AND owner_id=?')
+        .bind(item.id, user.id)
+        .first()
+      if (method === 'GET' && !review[2])
+        return json({
+          institution: item.connector.name,
+          products: itemProducts(item),
+          consentExpiresAt: itemConsentExpiry(item),
+          reconnect: !!existing,
+        })
+      if (method === 'POST' && review[2] && !existing) {
+        try {
+          await provider(env).deleteItem(item.id)
+        } catch (error) {
+          if (!(error instanceof PluggyError) || error.providerStatus !== 404) throw error
+        }
+        await audit(db, {
+          ownerId: user.id,
+          institution: item.connector.name,
+          action: 'revoke',
+          scope: itemProducts(item),
+          result: 'ok',
+          detail: 'Compartilhamento recusado na confirmação; consentimento revogado.',
+        })
+        return json({ ok: true })
+      }
+    }
     if (path === '/api/banking/connections' && method === 'POST') {
       const body = await readBody(request)
       const itemId = text(body, 'item_id', 128)
@@ -108,6 +152,11 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
         .first<{ id: string; owner_id: string; disconnected_at: string | null }>()
       if (existing && (existing.owner_id !== user.id || existing.disconnected_at))
         throw new HttpError(409, 'Crie uma nova conexão pelo banco.')
+      if (!existing && body.confirmed !== true)
+        throw new HttpError(
+          400,
+          'Confirme o compartilhamento na Quitanda antes de ativar a conexão.',
+        )
       const connectionId = existing?.id ?? crypto.randomUUID()
       // Unique item_id plus the remote clientUserId prevent claiming another user's consent.
       await db
@@ -125,7 +174,7 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
           action: 'connect',
           scope: itemProducts(item),
           result: 'ok',
-          detail: 'Consentimento concedido no banco e conexão vinculada.',
+          detail: 'Consentimento concedido no banco e confirmado na Quitanda.',
         })
       return json({ id: connection.id, ...(await syncConnection(env, connection)) }, 201)
     }

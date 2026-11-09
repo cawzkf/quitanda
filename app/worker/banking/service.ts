@@ -272,17 +272,17 @@ export function billSchedule(rows: PluggyTransaction[]): CardBill[] | null {
 }
 
 /**
- * A personal bill is paid when the checking account shows a debit of the same amount up to 15 days
- * around its due date; each debit pays one bill, nearest due date first, and takes the bill's
- * category over a generic one.
+ * A personal bill, or a shared bill of a space the person belongs to, is paid when their checking
+ * account shows a debit of the same amount up to 15 days around its due date. Personal bills match
+ * first; each debit pays one bill and takes the bill's category over a generic one.
  */
 export async function payBillsFromBank(db: D1Database, ownerId: string) {
   const bills = (
     await db
       .prepare(
-        'SELECT id,amount,due_date,category FROM bills WHERE owner_id=? AND space_id IS NULL AND paid_entry_id IS NULL ORDER BY due_date,id',
+        'SELECT id,amount,due_date,category FROM bills WHERE paid_entry_id IS NULL AND ((owner_id=? AND space_id IS NULL) OR space_id IN (SELECT space_id FROM members WHERE user_id=?)) ORDER BY space_id IS NOT NULL,due_date,id',
       )
-      .bind(ownerId)
+      .bind(ownerId, ownerId)
       .all<{ id: string; amount: number; due_date: string; category: string }>()
   ).results
   if (!bills.length) return 0
@@ -402,6 +402,20 @@ export async function syncConnection(
         .bind(connection.id, lock)
         .run()
       await trail('expire', 'ok', 'Consentimento vencido; nenhum dado foi consultado.')
+      const owner = await db
+        .prepare(
+          'SELECT u.purge_on_expiry,c.data_purged_at FROM users u JOIN bank_connections c ON c.owner_id=u.id WHERE c.id=?',
+        )
+        .bind(connection.id)
+        .first<{ purge_on_expiry: number; data_purged_at: string | null }>()
+      if (owner?.purge_on_expiry && !owner.data_purged_at) {
+        const purged = await purgeConnectionData(db, connection.id, connection.owner_id)
+        await trail(
+          'purge',
+          'ok',
+          `Apagamento automático no vencimento: ${purged.accounts} conta(s) e ${purged.entries} lançamento(s).`,
+        )
+      }
       return { imported: 0, updated: 0, status: 'EXPIRED' }
     }
     if (item.status !== 'UPDATED' || item.executionStatus !== 'SUCCESS') {

@@ -7,6 +7,7 @@ import { todayInManaus } from './finance'
 import { D1FinanceRepository } from './repositories/D1FinanceRepository'
 import { publicAuth, accountRoutes } from './routes/auth'
 import { passkeyPublic, passkeyRoutes } from './routes/passkeys'
+import { accountDeletionRoutes } from './routes/account'
 import { spaceRoutes } from './routes/spaces'
 import { ledgerRoutes } from './routes/ledger'
 import { chatRoutes } from './routes/chat'
@@ -55,6 +56,7 @@ async function api(request: Request, env: Env): Promise<Response> {
   for (const handler of [
     bankingRoutes,
     accountRoutes,
+    accountDeletionRoutes,
     passkeyRoutes,
     spaceRoutes,
     spendingRoutes,

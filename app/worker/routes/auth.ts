@@ -62,6 +62,23 @@ export async function accountRoutes(context: AuthorizedContext): Promise<Respons
       await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(digest(current)).run()
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, '', 0) })
   }
+  if (path === '/api/privacy' && method === 'GET') {
+    const row = await db
+      .prepare('SELECT purge_on_expiry FROM users WHERE id=?')
+      .bind(user.id)
+      .first<{ purge_on_expiry: number }>()
+    return json({ purge_on_expiry: row?.purge_on_expiry === 1 })
+  }
+  if (path === '/api/privacy' && method === 'PATCH') {
+    const body = await readBody(request)
+    if (typeof body.purge_on_expiry !== 'boolean')
+      throw new HttpError(400, 'Informe a preferência de apagamento.')
+    await db
+      .prepare('UPDATE users SET purge_on_expiry=? WHERE id=?')
+      .bind(body.purge_on_expiry ? 1 : 0, user.id)
+      .run()
+    return json({ purge_on_expiry: body.purge_on_expiry })
+  }
   if (path === '/api/profile' && method === 'PATCH') {
     const body = await readBody(request)
     const name = text(body, 'name', 80, 2)

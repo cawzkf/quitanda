@@ -2,12 +2,18 @@ import { useEffect, useRef, useState, type ComponentProps, type ComponentType } 
 import { Building2, ShieldCheck } from 'lucide-react'
 import type { PluggyConnect } from 'react-pluggy-connect'
 import { api } from '../lib/api'
-import type { BankConnectToken, BankingStatus } from '../lib/banking'
+import { productLabel, shortDate, type BankConnectToken, type BankingStatus } from '../lib/banking'
 import { Button } from './ui/Button'
 import { Modal } from './ui/Modal'
 import './banking.css'
 
 type Widget = ComponentType<ComponentProps<typeof PluggyConnect>>
+type ConsentPreview = {
+  institution: string
+  products: string[]
+  consentExpiresAt: string | null
+  reconnect: boolean
+}
 
 export function BankConnectModal({
   status,
@@ -24,6 +30,7 @@ export function BankConnectModal({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [pendingItem, setPendingItem] = useState<string | null>(null)
+  const [review, setReview] = useState<(ConsentPreview & { itemId: string }) | null>(null)
   const alive = useRef(true)
   const saving = useRef(false)
   useEffect(() => {
@@ -56,7 +63,7 @@ export function BankConnectModal({
     }
   }
 
-  const save = async (itemId: string) => {
+  const save = async (itemId: string, confirmed = false) => {
     if (saving.current) return
     saving.current = true
     setPendingItem(itemId)
@@ -64,7 +71,7 @@ export function BankConnectModal({
     setBusy(true)
     setError('')
     try {
-      await api('/banking/connections', 'POST', { item_id: itemId })
+      await api('/banking/connections', 'POST', { item_id: itemId, confirmed })
       if (alive.current) await onConnected()
     } catch (error) {
       if (alive.current) setError((error as Error).message)
@@ -73,6 +80,95 @@ export function BankConnectModal({
       if (alive.current) setBusy(false)
     }
   }
+
+  /** New connections stop for explicit confirmation; a reconnection renews an existing one. */
+  const authorized = async (itemId: string) => {
+    if (connectionId) return save(itemId)
+    setWidget(null)
+    setPendingItem(itemId)
+    setBusy(true)
+    setError('')
+    try {
+      const preview = await api<ConsentPreview>(`/banking/items/${itemId}`)
+      if (!alive.current) return
+      if (preview.reconnect) return save(itemId)
+      setReview({ itemId, ...preview })
+    } catch (error) {
+      if (alive.current) setError((error as Error).message)
+    } finally {
+      if (alive.current) setBusy(false)
+    }
+  }
+
+  const refuse = async (itemId: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/banking/items/${itemId}/reject`, 'POST', {})
+      if (alive.current) onClose()
+    } catch (error) {
+      if (alive.current) setError((error as Error).message)
+    } finally {
+      if (alive.current) setBusy(false)
+    }
+  }
+
+  if (review)
+    return (
+      <Modal title="Confirmar compartilhamento" onClose={() => void refuse(review.itemId)}>
+        <div className="bank-connect-intro">
+          <span className="bank-connect-icon">
+            <ShieldCheck size={26} aria-hidden="true" />
+          </span>
+          <p>
+            O <strong>{review.institution}</strong> autorizou o compartilhamento. Confira antes de
+            ativar: a Quitanda só passa a ler seus dados depois da sua confirmação.
+          </p>
+          <dl className="bank-review">
+            <div>
+              <dt>Dados que a Quitanda vai ler</dt>
+              <dd>
+                {review.products.length
+                  ? review.products.map(productLabel).join(', ')
+                  : 'Informados pelo banco'}
+              </dd>
+            </div>
+            <div>
+              <dt>Válido até</dt>
+              <dd>{shortDate(review.consentExpiresAt) ?? 'Prazo definido no banco'}</dd>
+            </div>
+            <div>
+              <dt>Finalidade</dt>
+              <dd>Mostrar saldos, faturas e lançamentos na sua Minha banca. Somente leitura.</dd>
+            </div>
+          </dl>
+          <p className="bank-detail-copy">
+            Você pode revogar quando quiser em Ajustes. Se recusar agora, o consentimento é revogado
+            no banco e nada é importado.
+          </p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="form-actions">
+            <Button isDisabled={busy} onPress={() => void refuse(review.itemId)}>
+              Recusar e revogar
+            </Button>
+            <Button
+              variant="primary"
+              isDisabled={busy}
+              onPress={() => {
+                setReview(null)
+                void save(review.itemId, true)
+              }}
+            >
+              {busy ? 'Aguarde…' : 'Confirmar e ativar'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )
 
   if (widget) {
     const { Component, token } = widget
@@ -84,10 +180,10 @@ export function BankConnectModal({
         connectorIds={token.connectorIds}
         language="pt"
         theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}
-        onSuccess={({ item }) => save(item.id)}
+        onSuccess={({ item }) => authorized(item.id)}
         onError={async ({ data }) => {
           if (data?.item?.id) {
-            await save(data.item.id)
+            await authorized(data.item.id)
           } else if (alive.current) {
             setWidget(null)
             setError('A conexão não foi concluída. Tente novamente ou escolha outro banco.')

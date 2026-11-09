@@ -144,6 +144,24 @@
   margin-top: 0;
   flex-wrap: wrap;
 }
+.bank-review {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+  text-align: left;
+}
+.bank-review dt {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.bank-review dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
 .bank-consent {
   display: grid;
   gap: 8px;
