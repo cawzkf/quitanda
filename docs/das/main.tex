@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.3}
+\versao{Versão 1.4}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -717,6 +717,7 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
   \item Oferecer verificação de e-mail e recuperação de acesso por e-mail.
+  \item Formalizar a proteção jurídica do produto: registrar o programa de computador no INPI (Lei n\textsuperscript{o} 9.609/1998), como prova de autoria e anterioridade do Quitanda; publicar termos de uso, com vedação de engenharia reversa, e política de privacidade conforme a LGPD, informando o compartilhamento de dados com o agregador Open Finance (Pluggy) e com o gateway de pagamento, as finalidades do tratamento e os direitos do titular.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
 
@@ -726,6 +727,7 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
 \begin{itemize}[leftmargin=1.2em]
   \item BRASIL. \emph{Resolução Conjunta n\textsuperscript{o} 1, de 4 de maio de 2020.} Dispõe sobre a implementação do Sistema Financeiro Aberto (Open Finance). CMN e Banco Central do Brasil.
   \item BRASIL. \emph{Lei n\textsuperscript{o} 13.709, de 14 de agosto de 2018.} Lei Geral de Proteção de Dados Pessoais.
+  \item BRASIL. \emph{Lei n\textsuperscript{o} 9.609, de 19 de fevereiro de 1998.} Dispõe sobre a proteção da propriedade intelectual de programa de computador (Lei do Software).
   \item PLUGGY. \emph{Documentação da API}: autenticação, Connect, itens, contas, transações por cursor e webhooks. \url{https://docs.pluggy.ai}.
   \item W3C. \emph{Web Authentication: An API for accessing Public Key Credentials.}
   \item OWASP. \emph{Password Storage Cheat Sheet}, perfil scrypt.
