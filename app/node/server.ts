@@ -54,6 +54,7 @@ const env: Env = {
   PLUGGY_CLIENT_SECRET: process.env.PLUGGY_CLIENT_SECRET,
   PLUGGY_SANDBOX: process.env.PLUGGY_SANDBOX,
   PLUGGY_WEBHOOK_SECRET: process.env.PLUGGY_WEBHOOK_SECRET,
+  QUITANDA_DEMO: process.env.QUITANDA_DEMO,
 }
 
 const pending = new Set<Promise<unknown>>()
