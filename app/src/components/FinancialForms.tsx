@@ -314,6 +314,7 @@ export function CardForm({ onClose, card }: { onClose: () => void; card?: Credit
             debt: cents(value(form, 'debt')),
             monthly_rate: Math.round(Number(value(form, 'monthly_rate').replace(',', '.')) * 100),
             due_day: Number(value(form, 'due_day')),
+            closing_day: value(form, 'closing_day') ? Number(value(form, 'closing_day')) : null,
             color: value(form, 'color'),
           })
           notify('Cartão adicionado.')
@@ -350,6 +351,18 @@ export function CardForm({ onClose, card }: { onClose: () => void; card?: Credit
               max={31}
               defaultValue={card?.due_day ?? 10}
               required
+            />
+          </Field>
+          <Field
+            label="Dia de fechamento (opcional)"
+            hint="Compras depois dele entram na fatura seguinte."
+          >
+            <input
+              name="closing_day"
+              type="number"
+              min={1}
+              max={31}
+              defaultValue={card?.closing_day ?? ''}
             />
           </Field>
           <Field label="Limite total (R$)">

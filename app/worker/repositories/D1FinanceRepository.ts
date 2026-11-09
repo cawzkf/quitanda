@@ -1,6 +1,6 @@
 import type { Bill, CreditCard, Entry, Settings, CategoryLimit, Wish } from '../../shared/types'
 import type { ScopeInfo } from '../scope'
-import { addMonths } from '../../shared/finance'
+import { addMonths, manualCardBills } from '../../shared/finance'
 import { defaultSettings, type FinanceReader, type FinancialRecords } from '../snapshot'
 export class D1FinanceRepository implements FinanceReader {
   constructor(privateDatabase: D1Database) {
@@ -58,6 +58,23 @@ export class D1FinanceRepository implements FinanceReader {
         bills: bill_schedule ? (JSON.parse(bill_schedule) as CreditCard['bills']) : null,
       }),
     )
+    const closing = cards.filter((card) => !card.bills && card.closing_day)
+    if (closing.length) {
+      const purchases = (
+        await this.db
+          .prepare(
+            `SELECT card_id,date,amount FROM entries WHERE kind='expense' AND date>? AND card_id IN (${closing.map(() => '?').join(',')})`,
+          )
+          .bind(`${addMonths(today.slice(0, 7), -2)}-01`, ...closing.map((card) => card.id))
+          .all<{ card_id: string; date: string; amount: number }>()
+      ).results
+      for (const card of closing)
+        card.bills = manualCardBills(
+          { debt: card.debt, due_day: card.due_day, closing_day: card.closing_day! },
+          purchases.filter((row) => row.card_id === card.id),
+          today,
+        )
+    }
     const settings = (results[4].results[0] as Settings | undefined) ?? defaultSettings
 
     const categoryLimits = results[5].results as CategoryLimit[]

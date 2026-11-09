@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculatePlan, calculateSummary, addMonths } from '../shared/finance.ts'
+import { calculatePlan, calculateSummary, addMonths, manualCardBills } from '../shared/finance.ts'
 import { cents } from '../src/lib/money.ts'
 import { parseCsv } from '../src/lib/csv.ts'
 import { parseNubankStatement, type PdfToken } from '../src/lib/import/nubank.ts'
@@ -345,4 +345,36 @@ test('adaptador Nubank recusa formato desconhecido e totais globais divergentes'
     { text: '100,00', x: 498, y: 580 },
   ]
   assert.throws(() => parseNubankStatement([tokens]), /totais do período/)
+})
+
+test('manual card purchases after the closing day go to the next bill', () => {
+  // Arrange
+  const card = { debt: 100000, due_day: 10, closing_day: 3 }
+  const purchases = [
+    { date: '2026-11-02', amount: 5000 },
+    { date: '2026-11-05', amount: 16345 },
+  ]
+
+  // Act
+  const bills = manualCardBills(card, purchases, '2026-11-09')
+
+  // Assert
+  assert.deepEqual(bills, [
+    { month: '2026-11', amount: 83655 },
+    { month: '2026-12', amount: 16345 },
+  ])
+})
+
+test('a purchase after the previous closing goes to the bill still open', () => {
+  // Arrange
+  const card = { debt: 50000, due_day: 5, closing_day: 28 }
+
+  // Act
+  const bills = manualCardBills(card, [{ date: '2026-11-09', amount: 2000 }], '2026-11-09')
+
+  // Assert
+  assert.deepEqual(bills, [
+    { month: '2026-11', amount: 48000 },
+    { month: '2026-12', amount: 2000 },
+  ])
 })

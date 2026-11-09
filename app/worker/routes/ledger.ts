@@ -36,6 +36,12 @@ async function wishFields(
     body.simulate === true ? 1 : 0,
   ] as const
 }
+/** Optional statement closing day; purchases after it go to the next bill. */
+const closingDay = (body: Body) =>
+  body.closing_day === null || body.closing_day === undefined || body.closing_day === ''
+    ? null
+    : amount(body, 'closing_day', 1, 31)
+
 export async function ledgerRoutes(context: AuthorizedContext): Promise<Response | undefined> {
   const { request, db, path, method, url, user, session, scope, info, month, finance } = context
   if (path === '/api/state' && method === 'GET')
@@ -309,7 +315,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
     const debt = amount(body, 'debt')
     await db
       .prepare(
-        'INSERT INTO cards(id,owner_id,space_id,name,last_four,credit_limit,debt,initial_debt,monthly_rate,due_day,color) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO cards(id,owner_id,space_id,name,last_four,credit_limit,debt,initial_debt,monthly_rate,due_day,closing_day,color) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
       )
       .bind(
         id(),
@@ -322,6 +328,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
         debt,
         amount(body, 'monthly_rate', 0, 10000),
         amount(body, 'due_day', 1, 31),
+        closingDay(body),
         color,
       )
       .run()
@@ -342,7 +349,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       const previousDebt = amount(body, 'previous_debt')
       const result = await db
         .prepare(
-          'UPDATE cards SET name=?,last_four=?,credit_limit=?,debt=?,initial_debt=MAX(initial_debt,?),monthly_rate=?,due_day=?,color=? WHERE id=? AND owner_id=? AND debt=?',
+          'UPDATE cards SET name=?,last_four=?,credit_limit=?,debt=?,initial_debt=MAX(initial_debt,?),monthly_rate=?,due_day=?,closing_day=?,color=? WHERE id=? AND owner_id=? AND debt=?',
         )
         .bind(
           text(body, 'name', 80),
@@ -352,6 +359,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
           debt,
           amount(body, 'monthly_rate', 0, 10000),
           amount(body, 'due_day', 1, 31),
+          closingDay(body),
           color,
           card.id,
           user.id,

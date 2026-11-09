@@ -65,6 +65,7 @@ export type CreditCard = {
   initial_debt: number
   monthly_rate: number
   due_day: number
+  closing_day?: number | null
   color: string
   bank_account_id?: string | null
   /** Bank-linked cards only: open bill first, then bills committed by installments. */

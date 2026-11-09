@@ -192,3 +192,27 @@ export function calculateSummary(
     projection,
   }
 }
+
+const dayIn = (month: string, day: number) => {
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()
+  return `${month}-${String(Math.min(day, last)).padStart(2, '0')}`
+}
+/** Splits a manual card debt by closing day: purchases after the last closing belong to the next bill. */
+export function manualCardBills(
+  card: { debt: number; due_day: number; closing_day: number },
+  purchases: { date: string; amount: number }[],
+  today: string,
+) {
+  const month = today.slice(0, 7)
+  const closeMonth = Number(today.slice(8)) > card.closing_day ? month : addMonths(month, -1)
+  const closed = dayIn(closeMonth, card.closing_day)
+  const after = purchases
+    .filter((row) => row.date > closed)
+    .reduce((sum, row) => sum + row.amount, 0)
+  const next = Math.min(after, card.debt)
+  const billMonth = card.due_day > card.closing_day ? closeMonth : addMonths(closeMonth, 1)
+  return [
+    { month: billMonth, amount: card.debt - next },
+    { month: addMonths(billMonth, 1), amount: next },
+  ]
+}
