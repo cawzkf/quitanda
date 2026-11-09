@@ -438,6 +438,45 @@
     border-radius: 12px;
   }
 }
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-default);
+  border-radius: 99px;
+  background: var(--surface-card);
+}
+.theme-switch button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  color: var(--text-secondary);
+}
+.theme-switch button[aria-pressed='true'] {
+  background: var(--brand-green);
+  color: var(--text-on-brand);
+}
+.entry-page {
+  position: relative;
+}
+.entry-theme {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+}
+.settings-danger strong,
+.settings-danger .settings-text-action {
+  color: var(--text-danger);
+}
+.delete-account-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 13px;
+}
 .passkey-signin {
   display: grid;
   gap: 10px;
