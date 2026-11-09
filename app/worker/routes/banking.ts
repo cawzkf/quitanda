@@ -3,11 +3,12 @@ import { type AuthorizedContext, type Env, json } from '../http'
 import { readBody, text } from '../validation'
 import { HttpError } from '../errors'
 import { rateLimit } from '../auth'
-import { PluggyError } from '../banking/pluggy'
+import { MEU_PLUGGY_ID, PluggyError } from '../banking/pluggy'
 import {
   checkItem,
   configured,
   demo,
+  meuPluggyAllowed,
   ownedConnection,
   pollConnections,
   provider,
@@ -71,7 +72,9 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const client = provider(env)
       if (connection) checkItem(await client.getItem(connection.item_id), user.id, env)
       const connectors = (await client.listConnectors(sandbox(env))).filter(
-        (row) => !demo(env) || row.isSandbox,
+        (row) =>
+          (!demo(env) || row.isSandbox) &&
+          (row.id !== MEU_PLUGGY_ID || meuPluggyAllowed(env, user.email)),
       )
       if (!connectors.length)
         throw new HttpError(503, 'Nenhuma instituição de Open Finance disponível neste ambiente.')
@@ -89,6 +92,8 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const item = await provider(env).getItem(review[1])
       try {
         checkItem(item, user.id, env)
+        if (item.connector.id === MEU_PLUGGY_ID && !meuPluggyAllowed(env, user.email))
+          throw new HttpError(403, 'Esta instituição não está disponível para a sua conta.')
       } catch (error) {
         await audit(db, {
           ownerId: user.id,
@@ -135,6 +140,8 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const item = await provider(env).getItem(itemId)
       try {
         checkItem(item, user.id, env)
+        if (item.connector.id === MEU_PLUGGY_ID && !meuPluggyAllowed(env, user.email))
+          throw new HttpError(403, 'Esta instituição não está disponível para a sua conta.')
       } catch (error) {
         await audit(db, {
           ownerId: user.id,

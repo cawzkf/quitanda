@@ -807,6 +807,21 @@ test('exclusão de conta: apaga os dados da pessoa, passa a banca para o outro i
   )
 })
 
+test('MeuPluggy: lista de e-mails restringe; sem lista libera; demonstração nunca oferece', async () => {
+  // Arrange
+  const { meuPluggyAllowed } = await import('../worker/banking/service.ts')
+  const pilot = { QUITANDA_MEUPLUGGY_USERS: ' Dona@Exemplo.com , outra@exemplo.com' } as Env
+
+  // Act
+  const owner = meuPluggyAllowed(pilot, 'dona@exemplo.com')
+  const friend = meuPluggyAllowed(pilot, 'amiga@exemplo.com')
+  const local = meuPluggyAllowed({} as Env, 'amiga@exemplo.com')
+  const demoMode = meuPluggyAllowed({ QUITANDA_DEMO: 'true' } as Env, 'dona@exemplo.com')
+
+  // Assert
+  assert.deepEqual([owner, friend, local, demoMode], [true, false, true, false])
+})
+
 test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {
   // Arrange
   const { merchantKey } = await import('../shared/merchant.ts')

@@ -35,6 +35,21 @@ export type Connection = {
 }
 let cached: { clientId: string; clientSecret: string; client: PluggyClient } | undefined
 export const demo = (env: Env) => env.QUITANDA_DEMO === 'true'
+
+/**
+ * MeuPluggy reads the developer's own accounts, so an instance can restrict it to listed e-mails.
+ * Unset keeps it open (local development); the demonstration never offers it.
+ */
+export function meuPluggyAllowed(env: Env, email: string) {
+  if (demo(env)) return false
+  const list = env.QUITANDA_MEUPLUGGY_USERS
+  if (list === undefined) return true
+  return list
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email.toLowerCase())
+}
 export const sandbox = (env: Env) => demo(env) || env.PLUGGY_SANDBOX !== 'false'
 export const configured = (env: Env) =>
   Boolean(env.PLUGGY_CLIENT_ID?.trim() && env.PLUGGY_CLIENT_SECRET?.trim())

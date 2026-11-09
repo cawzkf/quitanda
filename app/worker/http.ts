@@ -9,6 +9,8 @@ export interface Env {
   PLUGGY_SANDBOX?: string
   /** "true" on the demonstration instance: fictitious banks only. */
   QUITANDA_DEMO?: string
+  /** Comma-separated e-mails allowed to use the MeuPluggy connector; unset allows everyone. */
+  QUITANDA_MEUPLUGGY_USERS?: string
   PLUGGY_WEBHOOK_SECRET?: string
 }
 export type HttpContext = {
