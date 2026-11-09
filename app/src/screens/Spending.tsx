@@ -41,7 +41,19 @@ export default function Spending() {
   const [importing, setImporting] = useState(params.get('importar') === '1')
   const [limits, setLimits] = useState(false)
   const [mobileFilters, setMobileFilters] = useState(false)
-  const [remove, setRemove] = useState<Entry | null>(null)
+  const [remove, setRemove] = useState<Entry[] | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const toggle = (entry: Entry) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (!next.delete(entry.id)) next.add(entry.id)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
   const [editing, setEditing] = useState<Entry | null>(null)
   const [acceptingCategory, setAcceptingCategory] = useState<string | null>(null)
   const acceptCategory = async (item: Entry, suggestion: string) => {
@@ -76,6 +88,8 @@ export default function Spending() {
   const monthEntries = data!.entries.filter(
     (entry) => entry.date.startsWith(month) && entry.kind === type,
   )
+  const picked = monthEntries.filter((entry) => selected.has(entry.id))
+  const deletable = picked.filter((entry) => !entry.bank_account_id)
   const total = monthEntries
     .filter((entry) => !laterInstallment(entry.installment) && !ownMoney(entry))
     .reduce((sum, entry) => sum + entry.amount, 0)
@@ -122,6 +136,9 @@ export default function Spending() {
         subtitle={`${money(total)} em ${monthName}, ${monthEntries.length} ${monthEntries.length === 1 ? 'lançamento' : 'lançamentos'}`}
         actions={
           <>
+            <Button onPress={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              {selecting ? 'Concluir' : 'Editar'}
+            </Button>
             <Button onPress={() => setImporting(true)}>Importar extrato</Button>
             <Button
               variant="primary"
@@ -329,7 +346,33 @@ export default function Spending() {
                   : `Registre seus lançamentos de ${monthLabel(month)}.`}
               </Empty>
             ) : (
-              <SpendingLedger entries={filtered} onEdit={setEditing} onRemove={setRemove} />
+              <>
+                {selecting && (
+                  <div
+                    className="spending-select-bar"
+                    role="toolbar"
+                    aria-label="Lançamentos selecionados"
+                  >
+                    <span>
+                      {picked.length
+                        ? `${picked.length} selecionado${picked.length > 1 ? 's' : ''}`
+                        : 'Toque nos lançamentos para selecionar'}
+                    </span>
+                    <Button isDisabled={picked.length !== 1} onPress={() => setEditing(picked[0])}>
+                      Editar
+                    </Button>
+                    <Button isDisabled={!deletable.length} onPress={() => setRemove(deletable)}>
+                      Excluir
+                    </Button>
+                  </div>
+                )}
+                <SpendingLedger
+                  entries={filtered}
+                  selecting={selecting}
+                  selected={selected}
+                  onToggle={toggle}
+                />
+              </>
             )}
           </section>
           <SpendingLimits onEdit={() => setLimits(true)} />
@@ -399,19 +442,37 @@ export default function Spending() {
       {importing && <ImportForm onClose={closeImport} />}
       {limits && <CategoryLimitsForm onClose={() => setLimits(false)} />}
       {remove && (
-        <Modal title="Excluir lançamento?" onClose={() => setRemove(null)}>
+        <Modal
+          title={
+            remove.length > 1 ? `Excluir ${remove.length} lançamentos?` : 'Excluir lançamento?'
+          }
+          onClose={() => setRemove(null)}
+        >
           <AsyncForm
-            submitLabel="Excluir lançamento"
+            submitLabel="Excluir"
             onCancel={() => setRemove(null)}
             onSubmit={async () => {
-              await mutate(`/entries/${remove.id}`, 'DELETE')
-              notify('Lançamento excluído.')
+              for (const entry of remove) await mutate(`/entries/${entry.id}`, 'DELETE')
+              notify(remove.length > 1 ? 'Lançamentos excluídos.' : 'Lançamento excluído.')
               setRemove(null)
+              stopSelecting()
             }}
           >
             <p>
-              Excluir <strong>{remove.description}</strong> de {money(remove.amount)}? O saldo será
-              recalculado. Se este gasto pagou uma conta cadastrada, ela voltará a ficar em aberto.
+              {remove.length > 1 ? (
+                <>
+                  Excluir {remove.length} lançamentos, somando{' '}
+                  {money(remove.reduce((sum, entry) => sum + entry.amount, 0))}?
+                </>
+              ) : (
+                <>
+                  Excluir <strong>{remove[0].description}</strong> de {money(remove[0].amount)}?
+                </>
+              )}{' '}
+              O saldo será recalculado. Se algum pagou uma conta cadastrada, ela voltará a ficar em
+              aberto.
+              {picked.length > remove.length &&
+                ' Lançamentos que vieram do banco não podem ser excluídos e foram mantidos.'}
             </p>
           </AsyncForm>
         </Modal>

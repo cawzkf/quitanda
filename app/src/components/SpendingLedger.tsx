@@ -1,13 +1,5 @@
 import { useState } from 'react'
-import {
-  Button as AriaButton,
-  Menu,
-  MenuItem,
-  MenuTrigger,
-  Popover,
-  Separator,
-} from 'react-aria-components'
-import { categories, type Entry } from '../../shared/types'
+import type { Entry } from '../../shared/types'
 import { useApp } from '../state/useApp'
 import {
   categoryLabel,
@@ -23,12 +15,15 @@ import { CategoryIcon } from './CategoryIcon'
 
 export function SpendingLedger({
   entries,
-  onEdit,
-  onRemove,
+  selecting = false,
+  selected,
+  onToggle,
 }: {
   entries: Entry[]
-  onEdit: (entry: Entry) => void
-  onRemove: (entry: Entry) => void
+  /** In selection mode, own entries get a checkbox and the row toggles it. */
+  selecting?: boolean
+  selected?: Set<string>
+  onToggle?: (entry: Entry) => void
 }) {
   const { data, session, mutate, notify } = useApp()
   const [busy, setBusy] = useState<string | null>(null)
@@ -80,9 +75,21 @@ export function SpendingLedger({
             : item.owner_name[0]
           return (
             <li
-              className={`spending-row ${unclassified(item) ? 'spending-pending-row' : ''}`}
+              className={`spending-row ${unclassified(item) ? 'spending-pending-row' : ''} ${selecting && own ? 'selectable' : ''}`}
               key={item.id}
+              onClick={selecting && own ? () => onToggle?.(item) : undefined}
             >
+              {selecting && (
+                <input
+                  type="checkbox"
+                  className="spending-check"
+                  aria-label={`Selecionar ${item.description}`}
+                  disabled={!own}
+                  checked={!!selected?.has(item.id)}
+                  onChange={() => onToggle?.(item)}
+                  onClick={(event) => event.stopPropagation()}
+                />
+              )}
               <CategoryIcon category={suggestion ?? item.category} />
               <div className="spending-description">
                 <strong>{item.description}</strong>
@@ -113,7 +120,7 @@ export function SpendingLedger({
                   )}
                 </div>
               </div>
-              {suggestion && own && (
+              {suggestion && own && !selecting && (
                 <div className="spending-suggestion">
                   <span>Parece {categoryLabel(suggestion)}</span>
                   <button
@@ -123,39 +130,6 @@ export function SpendingLedger({
                     Aceitar
                   </button>
                 </div>
-              )}
-              {own && (
-                <MenuTrigger>
-                  <AriaButton
-                    className={`spending-row-action ${suggestion ? 'with-suggestion' : ''}`}
-                    aria-label={`Ações de ${item.description}`}
-                    isDisabled={busy === item.id}
-                  >
-                    Mudar categoria
-                  </AriaButton>
-                  <Popover className="spending-popover" placement="bottom end">
-                    <Menu
-                      aria-label={`Categoria de ${item.description}`}
-                      onAction={(key) => {
-                        if (key === 'edit') onEdit(item)
-                        else if (key === 'delete') onRemove(item)
-                        else void changeCategory(item, String(key))
-                      }}
-                    >
-                      {categories.map((category) => (
-                        <MenuItem id={category} key={category}>
-                          {categoryLabel(category)}
-                          {item.category === category ? ' ✓' : ''}
-                        </MenuItem>
-                      ))}
-                      <Separator />
-                      <MenuItem id="edit">Editar lançamento</MenuItem>
-                      <MenuItem id="delete" isDisabled={!!item.bank_account_id}>
-                        Excluir lançamento
-                      </MenuItem>
-                    </Menu>
-                  </Popover>
-                </MenuTrigger>
               )}
               <span
                 className={`spending-owner ${item.space_id ? 'shared' : ''}`}

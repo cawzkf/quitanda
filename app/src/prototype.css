@@ -1616,22 +1616,18 @@ button.card-payment-choice,
   font-size: 13px;
 }
 .spending-row-action {
-  position: absolute;
-  right: 152px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--surface-card);
-  border: 1px solid var(--border-default);
-  border-radius: 7px;
-  font-size: 12px;
-  padding: 3px 13px;
-  opacity: 0;
-  pointer-events: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-secondary);
 }
-.spending-row:hover .spending-row-action,
-.spending-row:focus-within .spending-row-action {
-  opacity: 1;
-  pointer-events: auto;
+.spending-row-action:hover,
+.spending-row-action[aria-expanded='true'] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 .spending-suggestion {
   display: flex;
@@ -1649,14 +1645,6 @@ button.card-payment-choice,
   color: var(--text-on-brand);
   border-radius: 6px;
   padding: 2px 10px;
-}
-.spending-row:hover .with-suggestion {
-  opacity: 0;
-  pointer-events: none;
-}
-.spending-row .with-suggestion:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
 }
 .spending-limits {
   padding: 18px 20px;
@@ -1813,12 +1801,56 @@ button.card-payment-choice,
     flex-direction: row;
     font-size: 12px;
   }
-  .spending-row-action {
-    right: 105px;
-    font-size: 11px;
-    padding: 3px 5px;
-  }
   .spending-search {
     flex-basis: calc(100% - 180px);
   }
+}
+
+.chat-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+.chat-metrics > div {
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--surface-card);
+}
+.chat-metrics dt {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.chat-metrics dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.chat-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.spending-select-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--brand-green-soft);
+  font-size: 13px;
+}
+.spending-select-bar > span {
+  flex: 1;
+}
+.spending-row.selectable {
+  cursor: pointer;
+}
+.spending-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand-green);
 }

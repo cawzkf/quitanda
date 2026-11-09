@@ -446,9 +446,10 @@
     right: 0;
     width: auto;
   }
-  .route-gastos .page-header-actions > button:first-child {
+  .route-gastos .page-header-actions > button:nth-child(2) {
     display: none;
   }
+  .route-gastos .page-header-actions > button:first-child,
   .route-gastos .page-header-actions > button:last-child {
     background: transparent;
     color: var(--text-green);
@@ -530,7 +531,9 @@
     width: 100px;
   }
   .spending-page .spending-row-action {
+    position: absolute;
     inset: 0;
+    height: auto;
     width: 100%;
     transform: none;
     border: 0;
