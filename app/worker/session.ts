@@ -1,5 +1,5 @@
 import type { User, Session, Member, Space } from '../shared/types'
-import { token, digest, sessionCookie } from './auth'
+import { token, digest, sessionCookie, SESSION_IDLE } from './auth'
 export async function getSession(db: D1Database, user: User): Promise<Session> {
   const space = await db
     .prepare('SELECT s.* FROM spaces s JOIN members m ON m.space_id=s.id WHERE m.user_id=?')
@@ -19,12 +19,13 @@ export async function getSession(db: D1Database, user: User): Promise<Session> {
 }
 export async function newSession(db: D1Database, userId: string, request: Request) {
   const value = token()
+  const now = Date.now()
   await db.batch([
-    db.prepare('DELETE FROM sessions WHERE expires_at<?').bind(Date.now()),
+    db.prepare('DELETE FROM sessions WHERE expires_at<?').bind(now),
     db.prepare('DELETE FROM rate_limits WHERE expires_at<?').bind(Math.floor(Date.now() / 1000)),
     db
-      .prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)')
-      .bind(digest(value), userId, Date.now() + 14 * 86400000),
+      .prepare('INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)')
+      .bind(digest(value), userId, now + SESSION_IDLE, now),
   ])
   return { 'Set-Cookie': sessionCookie(request, value) }
 }
