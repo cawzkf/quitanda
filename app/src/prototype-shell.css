@@ -417,7 +417,7 @@
     background: var(--brand-orange-soft);
     color: var(--text-orange);
   }
-  .route-inicio .overview-bills > button {
+  .route-inicio .overview-bills .bills-all {
     margin-top: 4px;
     font-size: 12px;
     padding: 4px 0;

@@ -7,6 +7,7 @@ import { PluggyError } from '../banking/pluggy'
 import {
   checkItem,
   configured,
+  demo,
   ownedConnection,
   pollConnections,
   provider,
@@ -53,7 +54,9 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       await rateLimit(db, `bank-token:${user.id}`, 10, 60)
       const client = provider(env)
       if (connection) checkItem(await client.getItem(connection.item_id), user.id, env)
-      const connectors = await client.listConnectors(sandbox(env))
+      const connectors = (await client.listConnectors(sandbox(env))).filter(
+        (row) => !demo(env) || row.isSandbox,
+      )
       if (!connectors.length)
         throw new HttpError(503, 'Nenhuma instituição de Open Finance disponível neste ambiente.')
       const token = await client.createConnectToken(user.id, connection?.item_id)

@@ -7,8 +7,9 @@ import type {
   Settings,
   Snapshot,
   CategoryLimit,
+  Wish,
 } from '../shared/types'
-import { calculatePlan, calculateSummary, todayInManaus } from './finance'
+import { calculatePlan, calculateSummary, debtDueIn, todayInManaus } from './finance'
 import type { LedgerTotals } from '../shared/finance'
 import { scopeInfo, type ScopeInfo } from './scope'
 export const defaultSettings: Settings = {
@@ -24,6 +25,7 @@ export interface FinancialRecords {
   totals: LedgerTotals
   bills: Bill[]
   cards: CreditCard[]
+  wishes: Wish[]
   settings: Settings
   categoryLimits: CategoryLimit[]
   bankBalance?: { amount: number; updatedAt: string } | null
@@ -54,6 +56,7 @@ export async function getSnapshot(
       today,
       records.bankBalance?.amount,
       totals,
+      debtDueIn(records.cards, month),
     ),
     plan: calculatePlan(records.cards, records.settings, month),
   }

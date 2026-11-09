@@ -11,12 +11,14 @@ import { categories, type Entry } from '../../shared/types'
 import { useApp } from '../state/useApp'
 import {
   categoryLabel,
+  categoryNotice,
   dayLabel,
   groupDays,
   suggestedCategory,
   unclassified,
 } from '../lib/spending'
 import { money } from '../lib/money'
+import { laterInstallment, ownMoney } from '../../shared/finance'
 import { CategoryIcon } from './CategoryIcon'
 
 export function SpendingLedger({
@@ -32,13 +34,23 @@ export function SpendingLedger({
   const [busy, setBusy] = useState<string | null>(null)
   const totals = new Map<string, number>()
   for (const entry of data!.entries)
-    if (entry.kind === 'expense' && entry.date.startsWith(data!.month))
+    if (
+      entry.kind === 'expense' &&
+      entry.date.startsWith(data!.month) &&
+      !laterInstallment(entry.installment) &&
+      !ownMoney(entry)
+    )
       totals.set(entry.category, (totals.get(entry.category) ?? 0) + entry.amount)
   const changeCategory = async (entry: Entry, category: string) => {
     setBusy(entry.id)
     try {
-      await mutate(`/entries/${entry.id}/category`, 'PATCH', { category })
-      notify('Categoria atualizada.')
+      notify(
+        categoryNotice(
+          await mutate<{ updated?: number }>(`/entries/${entry.id}/category`, 'PATCH', {
+            category,
+          }),
+        ),
+      )
     } catch (error) {
       notify((error as Error).message)
     } finally {
@@ -58,7 +70,8 @@ export function SpendingLedger({
           const own = item.owner_id === session!.user.id
           const limit = data!.categoryLimits.find((limit) => limit.category === item.category)
           const used = totals.get(item.category) ?? 0
-          const exceeded = limit !== undefined && used > limit.amount
+          const later = laterInstallment(item.installment)
+          const exceeded = !later && limit !== undefined && used > limit.amount
           const initials = item.space_id
             ? session!.members
                 .map((member) => member.name[0])
@@ -79,6 +92,20 @@ export function SpendingLedger({
                   </span>
                   {source && <span>· {source}</span>}
                   {item.bank_account_id && <span>· Banco conectado</span>}
+                  {item.bank_pending ? <span className="spending-pending">Pendente</span> : null}
+                  {item.installment && (
+                    <span
+                      className="spending-installment"
+                      title={
+                        later
+                          ? 'Parcela de uma compra anterior: já faz parte da dívida do cartão e não usa o orçamento do mês.'
+                          : undefined
+                      }
+                    >
+                      Parcela {item.installment}
+                      {later ? ' · fora do orçamento' : ''}
+                    </span>
+                  )}
                   {exceeded && (
                     <span className="spending-exceeded">
                       Estourou {categoryLabel(item.category)}

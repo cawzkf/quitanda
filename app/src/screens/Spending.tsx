@@ -7,7 +7,15 @@ import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
 import { money, monthLabel, download } from '../lib/money'
-import { categoryLabel, shiftMonth, suggestedCategory, unclassified } from '../lib/spending'
+import {
+  categoryLabel,
+  categoryNotice,
+  shiftMonth,
+  suggestedCategory,
+  unclassified,
+} from '../lib/spending'
+import { laterInstallment, ownMoney } from '../../shared/finance'
+import { MonthField, MonthPicker } from '../components/ui/MonthPicker'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
 import { Modal } from '../components/ui/Modal'
@@ -40,8 +48,13 @@ export default function Spending() {
     if (acceptingCategory || item.owner_id !== session!.user.id) return
     setAcceptingCategory(item.id)
     try {
-      await mutate(`/entries/${item.id}/category`, 'PATCH', { category: suggestion })
-      notify('Categoria atualizada.')
+      notify(
+        categoryNotice(
+          await mutate<{ updated?: number }>(`/entries/${item.id}/category`, 'PATCH', {
+            category: suggestion,
+          }),
+        ),
+      )
     } catch (error) {
       notify((error as Error).message)
     } finally {
@@ -63,7 +76,9 @@ export default function Spending() {
   const monthEntries = data!.entries.filter(
     (entry) => entry.date.startsWith(month) && entry.kind === type,
   )
-  const total = monthEntries.reduce((sum, entry) => sum + entry.amount, 0)
+  const total = monthEntries
+    .filter((entry) => !laterInstallment(entry.installment) && !ownMoney(entry))
+    .reduce((sum, entry) => sum + entry.amount, 0)
   const query = search.trim().toLocaleLowerCase('pt-BR')
   const filtered = monthEntries.filter(
     (entry) =>
@@ -192,20 +207,14 @@ export default function Spending() {
             >
               <ChevronLeft size={16} />
             </button>
-            <label>
-              <span>{monthLabel(month)}</span>
-              <input
-                type="month"
-                aria-label="Mês dos lançamentos"
-                value={month}
-                min="1900-01"
-                max="2200-12"
-                onChange={(event) => {
-                  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value))
-                    setMonth(event.target.value)
-                }}
-              />
-            </label>
+            <MonthPicker
+              value={month}
+              onChange={setMonth}
+              label="Mês dos lançamentos"
+              className="spending-month-trigger"
+            >
+              {monthLabel(month)}
+            </MonthPicker>
             <button
               aria-label="Próximo mês"
               disabled={month === '2200-12'}
@@ -368,18 +377,7 @@ export default function Spending() {
                 ))}
               </select>
             </Field>
-            <Field label="Mês">
-              <input
-                type="month"
-                min="1900-01"
-                max="2200-12"
-                value={month}
-                onChange={(event) => {
-                  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value))
-                    setMonth(event.target.value)
-                }}
-              />
-            </Field>
+            <MonthField label="Mês" value={month} onChange={setMonth} />
             <label>
               <input
                 type="checkbox"

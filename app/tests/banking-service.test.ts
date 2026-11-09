@@ -20,7 +20,8 @@ registerHooks({
     }
   },
 })
-const { checkItem, ownedConnection, syncConnection } = await import('../worker/banking/service.ts')
+const { categoryFor, checkItem, ownedConnection, syncConnection } =
+  await import('../worker/banking/service.ts')
 const { D1FinanceRepository } = await import('../worker/repositories/D1FinanceRepository.ts')
 const { todayInManaus } = await import('../shared/finance.ts')
 const { bankingWebhook } = await import('../worker/routes/banking.ts')
@@ -41,10 +42,68 @@ test('conexão: Sandbox aceita fluxos fictícios e produção continua exigindo 
   const real = { ...item, connector: { ...item.connector, isSandbox: false, isOpenFinance: true } }
   assert.doesNotThrow(() => checkItem(real, 'alice', live))
   assert.throws(() => checkItem(real, 'alice', testing), { status: 400 })
+  const meuPluggy = {
+    ...item,
+    connector: { id: 200, name: 'MeuPluggy', isSandbox: false, isOpenFinance: false },
+  }
+  assert.doesNotThrow(() => checkItem(meuPluggy, 'alice', testing))
+  assert.throws(
+    () => checkItem(meuPluggy, 'alice', { PLUGGY_SANDBOX: 'false', QUITANDA_DEMO: 'true' } as Env),
+    { status: 400 },
+  )
+  assert.doesNotThrow(() => checkItem(item, 'alice', { QUITANDA_DEMO: 'true' } as Env))
   assert.throws(
     () =>
       checkItem({ ...real, connector: { ...real.connector, isOpenFinance: false } }, 'alice', live),
     { status: 400 },
+  )
+})
+
+test('categoria: Pluggy vira categoria do app; dívida e transferência têm prioridade', () => {
+  // Arrange
+  const expense = (providerCategory: string, description = 'Compra') => ({
+    kind: 'expense',
+    description,
+    providerCategory,
+  })
+  const expected: [string, string][] = [
+    ['Taxi and ride-hailing', 'Transporte'],
+    ['Eating out', 'Restaurantes'],
+    ['Food delivery', 'Restaurantes'],
+    ['Education', 'Educação'],
+    ['Pharmacy', 'Saúde'],
+    ['Hospital clinics and labs', 'Saúde'],
+    ['Wellness and fitness', 'Saúde'],
+    ['Music streaming', 'Assinaturas'],
+    ['Digital services', 'Assinaturas'],
+    ['Internet', 'Moradia'],
+    ['Sports goods', 'Lazer'],
+    ['Shopping', 'Outros'],
+    ['Business services', 'Outros'],
+    ['Tax on financial operations', 'Outros'],
+    ['Credit card payment', 'Dívidas'],
+    ['Transfers', 'Sem categoria'],
+    ['Same person transfer', 'Sem categoria'],
+    ['Investments', 'Investimentos'],
+  ]
+
+  // Act
+  const actual = expected.map(([provider]) => [provider, categoryFor(expense(provider), false)])
+
+  // Assert
+  assert.deepEqual(actual, expected)
+  assert.equal(categoryFor(expense('Shopping', 'Parcelamento de Fatura'), true), 'Dívidas')
+  assert.equal(
+    categoryFor({ kind: 'income', description: 'Pix', providerCategory: 'Eating out' }, false),
+    'Sem categoria',
+  )
+  assert.equal(categoryFor({ kind: 'expense', description: 'Sem dado' }, false), 'Sem categoria')
+  assert.equal(
+    categoryFor(
+      { kind: 'income', description: 'Resgate RDB', providerCategory: 'Transfers' },
+      false,
+    ),
+    'Investimentos',
   )
 })
 
@@ -307,6 +366,329 @@ test('sincronização: 500 transações cabem no orçamento de consultas D1 e um
     sqlite.prepare('SELECT COUNT(*) AS count FROM entries WHERE bank_active=1').get()?.count,
     500,
   )
+})
+
+test('sincronização: cartão vira card com fatura e limite, compras entram e pagamento de fatura não', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  sqlite.exec(
+    "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES ('card-conn','alice','card-item','Teste','UPDATED')",
+  )
+  const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
+  const connection = await ownedConnection(db, 'card-conn', 'alice')
+  const date = todayInManaus()
+  const balance = 1000
+  let withBills = true
+  const row = (
+    id: string,
+    type: string,
+    amount: number,
+    description: string,
+    bill = '2026-12',
+    status = 'POSTED',
+  ) => ({
+    id,
+    accountId: 'card-account',
+    description,
+    amount,
+    date,
+    currencyCode: 'BRL',
+    type,
+    status,
+    providerId: `stable-${id}`,
+    creditCardMetadata: withBills
+      ? {
+          billForecastDate: bill,
+          ...(id === 'purchase' ? { installmentNumber: 1, totalInstallments: 3 } : {}),
+        }
+      : null,
+  })
+  const client = {
+    getItem: async () => ({
+      id: 'card-item',
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      connector: { id: 1, name: 'Teste', isOpenFinance: true, isSandbox: true },
+    }),
+    getAccounts: async () => [
+      {
+        id: 'card-account',
+        itemId: 'card-item',
+        name: 'platinum',
+        type: 'CREDIT',
+        currencyCode: 'BRL',
+        balance,
+        number: '5706',
+        creditData: { creditLimit: 7300, balanceDueDate: '2026-11-16' },
+      },
+    ],
+    getTransactions: async () => [
+      row('purchase', 'DEBIT', 120.5, 'Mercado'),
+      row('refund', 'CREDIT', -20, 'Crédito de estorno'),
+      row('payment', 'CREDIT', -500, 'Pagamento recebido'),
+      row('closed', 'DEBIT', 50, 'Farmácia', '2026-11'),
+      row('pending', 'DEBIT', 30, 'Padaria', '2026-12', 'PENDING'),
+      row('old-bill', 'DEBIT', 80, 'Parcelamento de Fatura', '2026-11'),
+      {
+        ...row('later', 'DEBIT', 40, 'Curso 2/3'),
+        creditCardMetadata: withBills
+          ? { billForecastDate: '2026-12', installmentNumber: 2, totalInstallments: 3 }
+          : null,
+      },
+    ],
+  }
+
+  // Act
+  await syncConnection(env, connection, client)
+  const schedule = sqlite.prepare('SELECT bill_schedule FROM cards').get()?.bill_schedule
+  const later = {
+    ...sqlite.prepare("SELECT date,installment FROM entries WHERE description='Curso 2/3'").get(),
+  }
+  const first = {
+    ...sqlite.prepare("SELECT date,installment FROM entries WHERE description='Mercado'").get(),
+  }
+  withBills = false
+  await syncConnection(env, connection, client)
+
+  // Assert
+  assert.deepEqual(later, { date: '2026-12-16', installment: '2/3' })
+  assert.deepEqual(first, { date, installment: '1/3' })
+  const bills = JSON.parse(String(schedule)) as {
+    month: string
+    amount: number
+    items: { description: string; amount: number; installment?: string }[]
+  }[]
+  assert.deepEqual(
+    bills.map(({ month, amount }) => ({ month, amount })),
+    [
+      { month: '2026-12', amount: 17_050 },
+      { month: '2027-01', amount: 16_050 },
+      { month: '2027-02', amount: 12_050 },
+    ],
+  )
+  assert.deepEqual(bills[2].items, [{ description: 'Mercado', amount: 12_050, installment: '3/3' }])
+  assert.ok(bills[0].items.some((item) => item.amount === -2_000))
+  assert.equal(sqlite.prepare('SELECT bill_schedule FROM cards').get()?.bill_schedule, null)
+  const cards = sqlite.prepare('SELECT * FROM cards').all() as Record<string, unknown>[]
+  assert.equal(cards.length, 1)
+  assert.equal(cards[0].name, 'platinum')
+  assert.equal(cards[0].last_four, '5706')
+  assert.equal(cards[0].credit_limit, 730_000)
+  assert.equal(cards[0].debt, 100_000)
+  assert.equal(cards[0].initial_debt, 100_000)
+  assert.equal(cards[0].due_day, 16)
+  const entries = sqlite
+    .prepare('SELECT kind,amount,card_id,category FROM entries ORDER BY amount')
+    .all() as Record<string, unknown>[]
+  assert.equal(entries.find((entry) => entry.amount === 8_000)?.category, 'Dívidas')
+  assert.ok(
+    entries
+      .filter((entry) => entry.amount !== 8_000)
+      .every((entry) => entry.category === 'Sem categoria'),
+  )
+  assert.deepEqual(
+    entries
+      .filter((entry) => entry.amount !== 8_000)
+      .map((entry) => [entry.kind, entry.amount, entry.card_id]),
+    [
+      ['income', 2_000, cards[0].id],
+      ['expense', 3_000, cards[0].id],
+      ['expense', 4_000, cards[0].id],
+      ['expense', 5_000, cards[0].id],
+      ['expense', 12_050, cards[0].id],
+    ],
+  )
+  const loaded = await new D1FinanceRepository(db).load(
+    {
+      where: 'r.owner_id=? AND r.space_id IS NULL',
+      value: 'alice',
+      spaceId: null,
+      subject: 'user:alice',
+    },
+    date.slice(0, 7),
+    date,
+  )
+  assert.equal(loaded.bankBalance, null)
+  assert.equal(loaded.totals.manualNet, 0)
+})
+
+test('sincronização: compra pendente entra marcada, vira lançada sem duplicar e herda categoria do estabelecimento', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  sqlite.exec(
+    "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES ('p-conn','alice','p-item','Teste','UPDATED'); INSERT INTO merchant_categories(owner_id,merchant,category) VALUES ('alice','espacoamanda','Estética')",
+  )
+  const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
+  const connection = await ownedConnection(db, 'p-conn', 'alice')
+  const date = todayInManaus()
+  const row = (id: string, amount: number, description: string, status: string) => ({
+    id,
+    providerId: id,
+    accountId: 'p-card',
+    description,
+    amount,
+    date,
+    currencyCode: 'BRL',
+    type: 'DEBIT',
+    status,
+    category: 'Services',
+  })
+  let transactions = [
+    row('uber', 20, 'Dl*Uberrides', 'POSTED'),
+    row('salon-pending', 65, 'Espaco Amanda', 'PENDING'),
+  ]
+  const client = {
+    getItem: async () => ({
+      id: 'p-item',
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      connector: { id: 1, name: 'Teste', isOpenFinance: true, isSandbox: true },
+    }),
+    getAccounts: async () => [
+      {
+        id: 'p-card',
+        itemId: 'p-item',
+        name: 'Cartão',
+        type: 'CREDIT',
+        currencyCode: 'BRL',
+        balance: 85,
+      },
+    ],
+    getTransactions: async () => transactions,
+  }
+  const list = () =>
+    sqlite
+      .prepare('SELECT description,amount,bank_pending,category FROM entries ORDER BY amount')
+      .all()
+      .map((entry) => ({ ...entry }))
+
+  // Act
+  await syncConnection(env, connection, client)
+  const whilePending = list()
+  transactions = [
+    row('uber', 20, 'Dl*Uberrides', 'POSTED'),
+    row('salon-posted', 65, 'Espaco Amanda', 'POSTED'),
+    row('salon-pending', 65, 'Espaco Amanda', 'PENDING'),
+  ]
+  await syncConnection(env, connection, client)
+  const afterPosting = list()
+  transactions = [
+    row('uber', 20, 'Dl*Uberrides', 'POSTED'),
+    row('salon-posted', 65, 'Espaco Amanda', 'POSTED'),
+    row('cancelled', 50.9, 'Mc Donalds', 'PENDING'),
+  ]
+  await syncConnection(env, connection, client)
+  const withCancelled = list().length
+  transactions = transactions.slice(0, 2)
+  await syncConnection(env, connection, client)
+
+  // Assert
+  assert.deepEqual(whilePending, [
+    { description: 'Dl*Uberrides', amount: 2_000, bank_pending: 0, category: 'Outros' },
+    { description: 'Espaco Amanda', amount: 6_500, bank_pending: 1, category: 'Estética' },
+  ])
+  assert.deepEqual(afterPosting, [
+    { description: 'Dl*Uberrides', amount: 2_000, bank_pending: 0, category: 'Outros' },
+    { description: 'Espaco Amanda', amount: 6_500, bank_pending: 0, category: 'Estética' },
+  ])
+  assert.equal(withCancelled, 3)
+  assert.deepEqual(list(), afterPosting)
+})
+
+test('sincronização: débito do banco com o valor da conta a pagar marca a conta como paga', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const date = todayInManaus()
+  sqlite
+    .prepare(
+      "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES ('b-conn','alice','b-item','Teste','UPDATED'); ",
+    )
+    .run()
+  const bill = sqlite.prepare(
+    "INSERT INTO bills(id,owner_id,description,category,amount,due_date) VALUES (?,'alice',?,'Educação',?,?)",
+  )
+  bill.run('english', 'Inglês', 29_211, date)
+  bill.run('rent', 'Aluguel', 29_211, date)
+  bill.run('far', 'Faculdade', 52_000, date)
+  const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
+  const connection = await ownedConnection(db, 'b-conn', 'alice')
+  const client = {
+    getItem: async () => ({
+      id: 'b-item',
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      connector: { id: 1, name: 'Teste', isOpenFinance: true, isSandbox: true },
+    }),
+    getAccounts: async () => [
+      {
+        id: 'b-acc',
+        itemId: 'b-item',
+        name: 'Conta',
+        type: 'BANK',
+        currencyCode: 'BRL',
+        balance: 10,
+      },
+    ],
+    getTransactions: async () => [
+      {
+        id: 'boleto',
+        providerId: 'boleto',
+        accountId: 'b-acc',
+        description: 'Pagamento de boleto',
+        amount: -292.11,
+        date,
+        currencyCode: 'BRL',
+        type: 'DEBIT',
+        status: 'POSTED',
+      },
+    ],
+  }
+
+  // Act
+  await syncConnection(env, connection, client)
+  await syncConnection(env, connection, client)
+
+  // Assert
+  const paid = sqlite
+    .prepare('SELECT id FROM bills WHERE paid_entry_id IS NOT NULL ORDER BY id')
+    .all()
+    .map((row) => row.id)
+  assert.equal(paid.length, 1)
+  assert.ok(['english', 'rent'].includes(String(paid[0])))
+  assert.equal(
+    sqlite.prepare("SELECT category FROM entries WHERE description='Pagamento de boleto'").get()
+      ?.category,
+    'Educação',
+  )
+})
+
+test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {
+  // Arrange
+  const { merchantKey } = await import('../shared/merchant.ts')
+
+  // Act
+  const keys = [
+    'Espaco Amanda',
+    'Espaço Amanda 2/3',
+    'Compra no débito|ESPACO AMANDA',
+    'Dl *Uberrides',
+    'Dl*Uberrides',
+  ].map(merchantKey)
+
+  // Assert
+  assert.deepEqual(keys, [
+    'espacoamanda',
+    'espacoamanda',
+    'espacoamanda',
+    'dluberrides',
+    'dluberrides',
+  ])
 })
 
 test('webhook: autentica header, ignora dados financeiros externos e deduplica eventos de itens conhecidos', async (t) => {

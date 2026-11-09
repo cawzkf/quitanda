@@ -13,7 +13,7 @@ import {
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { money, monthLabel, download } from '../lib/money'
-import { shiftMonth } from '../lib/spending'
+import { paymentsOf, projectBalances } from '../lib/projection'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
 import { BudgetForm } from '../components/FinancialForms'
@@ -22,20 +22,20 @@ export default function Projection() {
   const { data } = useApp()
   const [budget, setBudget] = useState(false)
   const [scenario, setScenario] = useState<'base' | 'income' | 'saving'>('base')
+  const shared = data!.scope === 'nossa'
   const hasAssumptions = data!.settings.monthly_income > 0 || data!.settings.budget > 0
   const spending = data!.settings.budget || data!.summary.projectedSpending
-  let balance = data!.summary.balance
-  const chart = [{ month: data!.month, balance }]
-  for (let index = 1; index <= 12; index++) {
-    const debt =
-      data!.plan.months[index - 1]?.payment ??
-      (data!.plan.feasible ? 0 : data!.settings.debt_budget)
-    const income = Math.round(
-      data!.settings.monthly_income * (scenario === 'income' && index <= 3 ? 0.8 : 1),
-    )
-    balance += income - spending - debt + (scenario === 'saving' ? 50000 : 0)
-    chart.push({ month: shiftMonth(data!.month, index), balance })
-  }
+  const simulated = data!.wishes.filter((wish) => wish.simulate)
+  const saving = (month: string) => (scenario === 'saving' && month !== data!.month ? 50000 : 0)
+  const incomeFactor = (index: number) => (scenario === 'income' && index <= 3 ? 0.8 : 1)
+  const plain = projectBalances(data!, { incomeFactor, extra: saving })
+  const purchases = paymentsOf(simulated)
+  const chart = simulated.length
+    ? projectBalances(data!, {
+        incomeFactor,
+        extra: (month) => saving(month) + purchases(month),
+      }).map((point, index) => ({ ...point, base: plain[index].balance }))
+    : plain
   const end = chart.at(-1)!
   const tightest = chart
     .slice(1)
@@ -48,7 +48,7 @@ export default function Projection() {
       </Link>
       <PageHeader
         title="Projeção"
-        subtitle={`Como fica o dinheiro de vocês até ${monthLabel(end.month)}`}
+        subtitle={`Como fica ${shared ? 'o dinheiro de vocês' : 'seu dinheiro'} até ${monthLabel(end.month)}`}
         actions={
           <Button
             onPress={() =>
@@ -71,14 +71,15 @@ export default function Projection() {
       {!hasAssumptions ? (
         <section className="prototype-panel projection-empty">
           <Empty
-            title="Ainda estamos conhecendo os gastos de vocês"
+            title={`Ainda estamos conhecendo ${shared ? 'os gastos de vocês' : 'seus gastos'}`}
             action={
               <Button variant="primary" onPress={() => setBudget(true)}>
                 Definir receita e orçamento
               </Button>
             }
           >
-            Defina seus valores mensais para começar a projeção. Ela fica mais útil conforme vocês
+            Defina seus valores mensais para começar a projeção. Ela fica mais útil conforme{' '}
+            {shared ? 'vocês' : 'você'}
             registram os gastos.
           </Empty>
         </section>
@@ -86,7 +87,9 @@ export default function Projection() {
         <>
           <div className="prototype-projection-top">
             <section className="prototype-panel projection-destination">
-              <p>Em {monthLabel(end.month)}, vocês devem ter</p>
+              <p>
+                Em {monthLabel(end.month)}, {shared ? 'vocês devem' : 'você deve'} ter
+              </p>
               <strong>
                 {money(end.balance)} <small>na conta</small>
               </strong>
@@ -173,6 +176,18 @@ export default function Projection() {
                     fill="var(--brand-green-soft)"
                     isAnimationActive={false}
                   />
+                  {simulated.length > 0 && (
+                    <Area
+                      type="linear"
+                      dataKey="base"
+                      name="Sem os desejos"
+                      stroke="var(--text-secondary)"
+                      strokeWidth={2}
+                      strokeDasharray="6 4"
+                      fill="none"
+                      isAnimationActive={false}
+                    />
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -181,6 +196,8 @@ export default function Projection() {
                 Baseado na receita de {money(data!.settings.monthly_income)} e{' '}
                 {data!.settings.budget ? 'no orçamento' : 'nos gastos estimados'} de{' '}
                 {money(spending)} por mês.
+                {simulated.length > 0 &&
+                  ` Inclui ${simulated.map((wish) => wish.name).join(', ')}; a linha tracejada mostra o saldo sem ${simulated.length === 1 ? 'essa compra' : 'essas compras'}.`}
               </p>
               <button onClick={() => setBudget(true)}>Editar</button>
             </footer>

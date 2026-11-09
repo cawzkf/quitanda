@@ -133,7 +133,7 @@ export default function Plan() {
               <div>
                 <p>
                   {plan.totalDebt
-                    ? 'Vocês ficam livres das dívidas em'
+                    ? `${data!.scope === 'nossa' ? 'Vocês ficam livres' : 'Você fica livre'} das dívidas em`
                     : 'Seus cartões estão quitados'}
                 </p>
                 <div className="plan-destination-date">
@@ -156,7 +156,7 @@ export default function Plan() {
               </div>
               <dl>
                 <div>
-                  <dt>Ainda devem</dt>
+                  <dt>Falta pagar</dt>
                   <dd>{money(plan.totalDebt)}</dd>
                 </div>
                 <div>

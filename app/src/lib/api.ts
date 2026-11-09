@@ -26,7 +26,11 @@ export async function api<T>(
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/auth/'))
+    if (
+      response.status === 401 &&
+      !path.startsWith('/auth/') &&
+      !path.startsWith('/passkeys/login/')
+    )
       window.dispatchEvent(new Event('session-expired'))
     throw new ApiError(response.status, data?.error ?? 'Não foi possível concluir a operação.')
   }

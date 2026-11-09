@@ -3,6 +3,7 @@ import { HttpError } from '../errors'
 import { amount, category, readBody, type Body } from '../validation'
 import { scopeInfo } from '../scope'
 import { owned } from '../resource'
+import { merchantKey } from '../../shared/merchant'
 
 /** A card is a display association; recording an expense does not pay its debt. */
 export async function entryCard(
@@ -67,10 +68,36 @@ export async function spendingRoutes(context: AuthorizedContext): Promise<Respon
       .first()
     if (payment && cat !== 'Dívidas')
       throw new HttpError(409, 'Pagamentos de cartão permanecem na categoria Dívidas.')
-    await db
-      .prepare('UPDATE entries SET category=? WHERE id=? AND owner_id=?')
-      .bind(cat, entry.id, user.id)
-      .run()
-    return json({ ok: true })
+    const merchant = entry.bank_account_id ? merchantKey(String(entry.description)) : ''
+    if (!merchant) {
+      await db
+        .prepare('UPDATE entries SET category=? WHERE id=? AND owner_id=?')
+        .bind(cat, entry.id, user.id)
+        .run()
+      return json({ ok: true, updated: 1 })
+    }
+    // Bank entries remember the choice per merchant and apply it to the same merchant's entries.
+    const siblings = (
+      await db
+        .prepare(
+          'SELECT r.id,r.description FROM entries r WHERE r.owner_id=? AND r.bank_account_id IS NOT NULL AND r.kind=? AND NOT EXISTS(SELECT 1 FROM card_payments p WHERE p.entry_id=r.id)',
+        )
+        .bind(user.id, entry.kind)
+        .all<{ id: string; description: string }>()
+    ).results.filter((row) => merchantKey(row.description) === merchant)
+    const ids = [...new Set([entry.id as string, ...siblings.map((row) => row.id)])]
+    await db.batch([
+      db
+        .prepare(
+          'INSERT INTO merchant_categories(owner_id,merchant,category) VALUES (?,?,?) ON CONFLICT(owner_id,merchant) DO UPDATE SET category=excluded.category',
+        )
+        .bind(user.id, merchant, cat),
+      db
+        .prepare(
+          'UPDATE entries SET category=? WHERE owner_id=? AND id IN (SELECT value FROM json_each(?))',
+        )
+        .bind(cat, user.id, JSON.stringify(ids)),
+    ])
+    return json({ ok: true, updated: ids.length })
   }
 }

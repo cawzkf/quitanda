@@ -5,7 +5,9 @@ import {
   GraduationCap,
   HeartPulse,
   House,
+  PiggyBank,
   Repeat2,
+  Scissors,
   ShoppingCart,
   Sparkles,
   Utensils,
@@ -19,9 +21,11 @@ const icons = {
   Restaurantes: Utensils,
   Assinaturas: Repeat2,
   Saúde: HeartPulse,
+  Estética: Scissors,
   Lazer: Sparkles,
   Educação: GraduationCap,
   Dívidas: Wallet,
+  Investimentos: PiggyBank,
   Salário: ArrowDownLeft,
 }
 export function CategoryIcon({ category }: { category: string }) {

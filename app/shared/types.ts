@@ -6,10 +6,12 @@ export const categories = [
   'Transporte',
   'Restaurantes',
   'Saúde',
+  'Estética',
   'Lazer',
   'Educação',
   'Assinaturas',
   'Dívidas',
+  'Investimentos',
   'Salário',
   'Outros',
   'Sem categoria',
@@ -34,6 +36,10 @@ export type Entry = {
   bank_account_id?: string | null
   bank_transaction_id?: string | null
   bank_active?: number
+  /** Card purchase the bank still lists as pending; replaced on every sync. */
+  bank_pending?: number
+  /** Card installment such as "3/10"; from the second one on it is charged in its bill month. */
+  installment?: string | null
 }
 export type CategoryLimit = { category: string; amount: number }
 export type Bill = {
@@ -60,6 +66,31 @@ export type CreditCard = {
   monthly_rate: number
   due_day: number
   color: string
+  bank_account_id?: string | null
+  /** Bank-linked cards only: open bill first, then bills committed by installments. */
+  bills?:
+    | {
+        month: string
+        amount: number
+        items?: { description: string; amount: number; installment?: string }[]
+      }[]
+    | null
+}
+export type Wish = {
+  id: string
+  owner_id: string
+  space_id: string | null
+  owner_name: string
+  name: string
+  price: number
+  /** 1 means paying at once. */
+  installments: number
+  monthly_rate: number
+  card_id: string | null
+  target_date: string
+  link: string
+  note: string
+  simulate: number
 }
 export type Settings = {
   budget: number
@@ -111,6 +142,7 @@ export type Snapshot = {
   hasEntries: boolean
   bills: Bill[]
   cards: CreditCard[]
+  wishes: Wish[]
   settings: Settings
   categoryLimits: CategoryLimit[]
   bankBalance?: { amount: number; updatedAt: string } | null

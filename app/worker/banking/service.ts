@@ -1,4 +1,10 @@
-import { PluggyClient, PluggyError, type PluggyItem, type PluggyTransaction } from './pluggy.ts'
+import {
+  MEU_PLUGGY_ID,
+  PluggyClient,
+  PluggyError,
+  type PluggyItem,
+  type PluggyTransaction,
+} from './pluggy.ts'
 import type { Env } from '../http'
 import { HttpError } from '../errors.ts'
 import {
@@ -7,6 +13,8 @@ import {
   importIdentity,
 } from '../../shared/importIdentity.ts'
 import type { Entry } from '../../shared/types'
+import { merchantKey } from '../../shared/merchant.ts'
+import { laterInstallment } from '../../shared/finance.ts'
 import { todayInManaus } from '../../shared/finance.ts'
 
 export type Connection = {
@@ -17,7 +25,8 @@ export type Connection = {
   disconnected_at: string | null
 }
 let cached: { clientId: string; clientSecret: string; client: PluggyClient } | undefined
-export const sandbox = (env: Env) => env.PLUGGY_SANDBOX !== 'false'
+export const demo = (env: Env) => env.QUITANDA_DEMO === 'true'
+export const sandbox = (env: Env) => demo(env) || env.PLUGGY_SANDBOX !== 'false'
 export const configured = (env: Env) =>
   Boolean(env.PLUGGY_CLIENT_ID?.trim() && env.PLUGGY_CLIENT_SECRET?.trim())
 export function provider(env: Env) {
@@ -31,7 +40,7 @@ export function checkItem(item: PluggyItem, ownerId: string, env: Env) {
   if (item.clientUserId !== ownerId)
     throw new HttpError(403, 'Esta conexão não pertence à sua conta.')
   if (sandbox(env)) {
-    if (!item.connector.isSandbox)
+    if (!item.connector.isSandbox && (demo(env) || item.connector.id !== MEU_PLUGGY_ID))
       throw new HttpError(
         400,
         'Este ambiente aceita somente instituições fictícias de teste (Sandbox).',
@@ -57,10 +66,24 @@ function cents(value: number) {
     throw new HttpError(502, 'Valor bancário fora do limite suportado.')
   return result
 }
-export function normalizeTransaction(row: PluggyTransaction, from: string, to: string) {
-  if (row.status !== 'POSTED' || row.currencyCode !== 'BRL') return null
+const synced = (type: string, currency: string) =>
+  (type === 'BANK' || type === 'CREDIT') && currency === 'BRL'
+
+/**
+ * On a card, bill payments are skipped (the checking account already records them as Dívidas) and
+ * pending purchases are kept, flagged, so they count before the merchant confirms them.
+ */
+export function normalizeTransaction(
+  row: PluggyTransaction,
+  from: string,
+  to: string,
+  card = false,
+) {
+  const pending = card && row.status === 'PENDING'
+  if ((row.status !== 'POSTED' && !pending) || row.currencyCode !== 'BRL') return null
   if (!['DEBIT', 'CREDIT'].includes(row.type))
     throw new HttpError(502, 'Tipo de transação bancária não suportado.')
+  if (card && row.type === 'CREDIT' && /pagamento/i.test(row.description)) return null
   const date = row.date.slice(0, 10)
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -77,7 +100,213 @@ export function normalizeTransaction(row: PluggyTransaction, from: string, to: s
     kind: row.type === 'DEBIT' ? ('expense' as const) : ('income' as const),
     description: row.description.trim().slice(0, 160),
     key: row.providerId ? `provider:${row.providerId}` : `id:${row.id}`,
+    providerCategory: typeof row.category === 'string' ? row.category.slice(0, 80) : undefined,
+    pending,
+    ...installmentOf(row, card),
   }
+}
+
+/** Card installment ("3/10") and the bill month it is charged in, from the provider metadata. */
+function installmentOf(row: PluggyTransaction, card: boolean) {
+  const meta =
+    card && row.creditCardMetadata && typeof row.creditCardMetadata === 'object'
+      ? (row.creditCardMetadata as Record<string, unknown>)
+      : {}
+  const number = Number(meta.installmentNumber)
+  const total = Number(meta.totalInstallments)
+  if (!Number.isSafeInteger(number) || !Number.isSafeInteger(total) || total < 2 || total > 48)
+    return {}
+  const bill = String(meta.billForecastDate ?? '').slice(0, 7)
+  return {
+    installment: `${number}/${total}`,
+    billMonth: /^\d{4}-\d{2}$/.test(bill) ? bill : undefined,
+  }
+}
+
+/** The bill's due date, clamped to the month's last day. */
+function billDate(month: string, dueDay: number) {
+  const last = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0),
+  ).getUTCDate()
+  return `${month}-${String(Math.min(dueDay, last)).padStart(2, '0')}`
+}
+
+const DAY = 86_400_000
+/** A pending purchase already listed as posted (same merchant and amount, a few days apart). */
+function postedTwin(
+  row: { amount: number; description: string; date: string },
+  posted: { amount: number; description: string; date: string }[],
+) {
+  const key = merchantKey(row.description)
+  return posted.some(
+    (other) =>
+      other.amount === row.amount &&
+      merchantKey(other.description) === key &&
+      Math.abs(Date.parse(other.date) - Date.parse(row.date)) <= 5 * DAY,
+  )
+}
+
+/**
+ * Bill payments on the checking account, and bill installments or limit-to-cash repayments on the
+ * card, repay old debt: counting them as spending would count the original purchases twice.
+ */
+function debtCategory(row: { kind: string; description: string }, card: boolean) {
+  if (row.kind !== 'expense') return 'Sem categoria'
+  const debt = card ? /parcelamento de fatura|limite convertido/i : /pagamento.*fatura/i
+  return debt.test(row.description) ? 'Dívidas' : 'Sem categoria'
+}
+
+/** Provider categories mapped to app categories; transfers and investments stay uncategorized. */
+const providerCategories: [RegExp, string][] = [
+  [/credit card payment|interest|late payment|overdraft|loan/i, 'Dívidas'],
+  [
+    /taxi|\bride|transport|gas station|fuel|parking|\btolls?\b|car rental|vehicle|\bbus\b|subway/i,
+    'Transporte',
+  ],
+  [/eating out|food delivery|restaurant|\bbars?\b|coffee|fast food/i, 'Restaurantes'],
+  [/grocer|supermarket/i, 'Mercado'],
+  [/education|school|universit|course|book/i, 'Educação'],
+  [/pharmac|hospital|clinic|health|dentist|doctor|wellness|fitness|gym/i, 'Saúde'],
+  [/streaming|digital service|subscription|software|music|video/i, 'Assinaturas'],
+  [/\brent\b|housing|electricity|water|utilit|internet|telecom|phone|\bhome\b/i, 'Moradia'],
+  [/beauty|salon|barber|aesthetic|cosmetic/i, 'Estética'],
+  [/leisure|entertainment|travel|ticket|gaming|games|hotel|airline|flight|sports/i, 'Lazer'],
+  [/shopping|clothing|electronics|services|tax on financial|\bpets?\b|gift/i, 'Outros'],
+]
+
+export function categoryFor(
+  row: { kind: string; description: string; providerCategory?: string },
+  card: boolean,
+) {
+  if (
+    /investment/i.test(row.providerCategory ?? '') ||
+    /\b(rdb|cdb|caixinha)\b/i.test(row.description)
+  )
+    return 'Investimentos'
+  const debt = debtCategory(row, card)
+  if (debt !== 'Sem categoria' || row.kind !== 'expense' || !row.providerCategory) return debt
+  if (/transfer|income/i.test(row.providerCategory)) return 'Sem categoria'
+  return (
+    providerCategories.find(([pattern]) => pattern.test(row.providerCategory!))?.[1] ??
+    'Sem categoria'
+  )
+}
+
+export type CardBillItem = { description: string; amount: number; installment?: string }
+export type CardBill = { month: string; amount: number; items: CardBillItem[] }
+
+const nextMonth = (month: string, offset: number) => {
+  const date = new Date(`${month}-01T12:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + offset)
+  return date.toISOString().slice(0, 7)
+}
+
+/**
+ * Open bill (purchases minus refunds of the latest forecast bill, pending included) followed by
+ * the future bills already committed by the remaining installments of its purchases.
+ */
+export function billSchedule(rows: PluggyTransaction[]): CardBill[] | null {
+  const meta = (row: PluggyTransaction) =>
+    row.creditCardMetadata && typeof row.creditCardMetadata === 'object'
+      ? (row.creditCardMetadata as Record<string, unknown>)
+      : {}
+  const forecast = (row: PluggyTransaction) => String(meta(row).billForecastDate ?? '').slice(0, 7)
+  const valid = rows.filter(
+    (row) =>
+      ['POSTED', 'PENDING'].includes(row.status) &&
+      row.currencyCode === 'BRL' &&
+      /^\d{4}-\d{2}$/.test(forecast(row)),
+  )
+  if (!valid.length) return null
+  const month = valid.map(forecast).sort().at(-1)!
+  const bills = new Map<string, CardBillItem[]>([[month, []]])
+  const add = (key: string, item: CardBillItem) => bills.set(key, [...(bills.get(key) ?? []), item])
+  for (const row of valid) {
+    if (forecast(row) !== month) continue
+    const amount = Math.abs(cents(row.amount))
+    const description = row.description
+      .replace(/\s+\d{1,2}\/\d{1,2}$/, '')
+      .trim()
+      .slice(0, 80)
+    if (row.type === 'CREDIT') {
+      if (!/pagamento/i.test(row.description)) add(month, { description, amount: -amount })
+      continue
+    }
+    if (row.type !== 'DEBIT') continue
+    const number = Number(meta(row).installmentNumber)
+    const total = Number(meta(row).totalInstallments)
+    const installments =
+      Number.isSafeInteger(number) && Number.isSafeInteger(total) && total > 1 && total <= 48
+    add(month, {
+      description,
+      amount,
+      ...(installments ? { installment: `${number}/${total}` } : {}),
+    })
+    if (!installments) continue
+    for (let offset = 1; offset <= total - number; offset++)
+      add(nextMonth(month, offset), {
+        description,
+        amount,
+        installment: `${number + offset}/${total}`,
+      })
+  }
+  return [...bills]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, items]) => ({
+      month,
+      amount: Math.max(
+        0,
+        items.reduce((sum, item) => sum + item.amount, 0),
+      ),
+      items: items.sort((a, b) => b.amount - a.amount),
+    }))
+}
+
+/**
+ * A personal bill is paid when the checking account shows a debit of the same amount up to 15 days
+ * around its due date; each debit pays one bill, nearest due date first, and takes the bill's
+ * category over a generic one.
+ */
+export async function payBillsFromBank(db: D1Database, ownerId: string) {
+  const bills = (
+    await db
+      .prepare(
+        'SELECT id,amount,due_date,category FROM bills WHERE owner_id=? AND space_id IS NULL AND paid_entry_id IS NULL ORDER BY due_date,id',
+      )
+      .bind(ownerId)
+      .all<{ id: string; amount: number; due_date: string; category: string }>()
+  ).results
+  if (!bills.length) return 0
+  const debits = (
+    await db
+      .prepare(
+        "SELECT e.id,e.amount,e.date,e.category FROM entries e WHERE e.owner_id=? AND e.space_id IS NULL AND e.kind='expense' AND e.bank_account_id IS NOT NULL AND e.card_id IS NULL AND e.bank_active=1 AND e.bank_pending=0 AND NOT EXISTS(SELECT 1 FROM bills b WHERE b.paid_entry_id=e.id) AND e.amount IN (SELECT value FROM json_each(?))",
+      )
+      .bind(ownerId, JSON.stringify([...new Set(bills.map((bill) => bill.amount))]))
+      .all<{ id: string; amount: number; date: string; category: string }>()
+  ).results
+  const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
+  const used = new Set<string>()
+  const statements: D1PreparedStatement[] = []
+  for (const bill of bills) {
+    const debit = debits
+      .filter((row) => row.amount === bill.amount && !used.has(row.id))
+      .filter((row) => days(row.date, bill.due_date) <= 15)
+      .sort((a, b) => days(a.date, bill.due_date) - days(b.date, bill.due_date))[0]
+    if (!debit) continue
+    used.add(debit.id)
+    statements.push(
+      db
+        .prepare('UPDATE bills SET paid_entry_id=? WHERE id=? AND paid_entry_id IS NULL')
+        .bind(debit.id, bill.id),
+    )
+    if (['Sem categoria', 'Outros'].includes(debit.category))
+      statements.push(
+        db.prepare('UPDATE entries SET category=? WHERE id=?').bind(bill.category, debit.id),
+      )
+  }
+  if (statements.length) await db.batch(statements)
+  return used.size
 }
 
 /** Fetch every page before changing balances. A lease fences simultaneous sync/revoke requests. */
@@ -117,23 +346,28 @@ export async function syncConnection(
     const fetched: {
       account: (typeof accounts)[number]
       transactions: ReturnType<typeof normalizeTransaction>[]
+      bills: CardBill[] | null
     }[] = []
     let count = 0
     // Sequential requests stay within the provider's request budget.
     for (const account of accounts) {
-      const transactions =
-        account.type === 'BANK' && account.currencyCode === 'BRL'
-          ? (await client.getTransactions(account.id, from, to))
-              .map((row) => normalizeTransaction(row, from, to))
-              .filter((row) => row !== null)
-          : []
+      const raw = synced(account.type, account.currencyCode)
+        ? await client.getTransactions(account.id, from, to)
+        : []
+      const transactions = raw
+        .map((row) => normalizeTransaction(row, from, to, account.type === 'CREDIT'))
+        .filter((row) => row !== null)
       count += transactions.length
       if (count > 500)
         throw new HttpError(
           422,
           'Mais de 500 transações no período. A atualização não foi aplicada; importe o extrato por enquanto.',
         )
-      fetched.push({ account, transactions })
+      fetched.push({
+        account,
+        transactions,
+        bills: account.type === 'CREDIT' ? billSchedule(raw) : null,
+      })
     }
     const existing = (
       await db
@@ -159,9 +393,27 @@ export async function syncConnection(
             }>()
         ).results
       : []
+    const savedCards = savedAccounts.length
+      ? (
+          await db
+            .prepare(
+              `SELECT id,bank_account_id,due_day FROM cards WHERE bank_account_id IN (${savedAccounts.map(() => '?').join(',')})`,
+            )
+            .bind(...savedAccounts.map((saved) => saved.id))
+            .all<{ id: string; bank_account_id: string; due_day: number }>()
+        ).results
+      : []
     if (new Set(accounts.map((account) => account.id)).size !== accounts.length)
       throw new HttpError(502, 'O banco retornou contas repetidas. A atualização não foi aplicada.')
-    const identities = existingImportIdentities(existing)
+    const merchants = new Map(
+      (
+        await db
+          .prepare('SELECT merchant,category FROM merchant_categories WHERE owner_id=?')
+          .bind(connection.owner_id)
+          .all<{ merchant: string; category: string }>()
+      ).results.map((row) => [row.merchant, row.category]),
+    )
+    const identities = existingImportIdentities(existing.filter((entry) => !entry.bank_pending))
     const occupied = new Set(identities.map((row) => row.identity))
     const available = new Map<string, Entry[]>()
     for (const entry of existing.filter((row) => row.import_key && !row.bank_account_id)) {
@@ -180,8 +432,8 @@ export async function syncConnection(
     )
     let imported = 0
     let updated = 0
-    const writes: Record<string, string | number>[] = []
-    for (const { account, transactions } of fetched) {
+    const writes: Record<string, string | number | null>[] = []
+    for (const { account, transactions, bills } of fetched) {
       const saved = savedAccounts.find((saved) => saved.provider_account_id === account.id)
       if (saved && saved.owner_id !== connection.owner_id)
         throw new HttpError(409, 'Conta bancária já vinculada a outra conexão.')
@@ -211,20 +463,74 @@ export async function syncConnection(
             lock,
           ),
       )
-      if (account.type !== 'BANK' || account.currencyCode !== 'BRL') continue
+      if (!synced(account.type, account.currencyCode)) continue
+      let cardId: string | null = null
+      let newDueDay = 10
+      if (account.type === 'CREDIT') {
+        cardId =
+          savedCards.find((card) => card.bank_account_id === accountId)?.id ?? crypto.randomUUID()
+        const credit = account.creditData ?? {}
+        const limit =
+          typeof credit.creditLimit === 'number' && credit.creditLimit > 0
+            ? cents(credit.creditLimit)
+            : 0
+        const debt = Math.max(0, cents(account.balance))
+        const due =
+          typeof credit.balanceDueDate === 'string' ? Number(credit.balanceDueDate.slice(8, 10)) : 0
+        if (due >= 1 && due <= 31) newDueDay = due
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO cards(id,owner_id,name,last_four,credit_limit,debt,initial_debt,due_day,bank_account_id,bill_schedule) SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${fence} ON CONFLICT(bank_account_id) DO UPDATE SET last_four=excluded.last_four,credit_limit=excluded.credit_limit,debt=excluded.debt,initial_debt=MAX(cards.initial_debt,excluded.debt),bill_schedule=excluded.bill_schedule`,
+            )
+            .bind(
+              cardId,
+              connection.owner_id,
+              account.name.slice(0, 80),
+              masked.replace(/\D/g, ''),
+              limit,
+              debt,
+              debt,
+              due >= 1 && due <= 31 ? due : 10,
+              accountId,
+              bills ? JSON.stringify(bills) : null,
+              connection.id,
+              lock,
+            ),
+        )
+      }
       // A complete successful window also reconciles transactions removed by the bank.
       statements.push(
         db
           .prepare(
-            `UPDATE entries SET bank_active=0 WHERE bank_account_id=? AND date BETWEEN ? AND ? AND ${fence}`,
+            `UPDATE entries SET bank_active=0 WHERE bank_account_id=? AND date>=? AND ${fence}`,
           )
-          .bind(accountId, from, to, connection.id, lock),
+          .bind(accountId, from, connection.id, lock),
       )
+      statements.push(
+        db
+          .prepare(`DELETE FROM entries WHERE bank_account_id=? AND bank_pending=1 AND ${fence}`)
+          .bind(accountId, connection.id, lock),
+      )
+      const dueDay =
+        savedCards.find((card) => card.bank_account_id === accountId)?.due_day ?? newDueDay
+      const rows = transactions
+        .filter((row) => row !== null)
+        .map((row) =>
+          laterInstallment(row.installment) && row.billMonth
+            ? { ...row, date: billDate(row.billMonth, dueDay) }
+            : row,
+        )
+        .sort((a, b) => Number(a.pending) - Number(b.pending))
+      const posted = [
+        ...rows.filter((row) => !row.pending),
+        ...existing.filter((entry) => entry.bank_account_id === accountId && !entry.bank_pending),
+      ]
       const seen = new Map<string, string>()
-      for (const row of transactions) {
-        if (!row) continue
+      for (const row of rows) {
         const signature = importBase(row)
         if (seen.has(row.key)) {
+          if (row.pending) continue
           if (seen.get(row.key) !== signature)
             throw new HttpError(
               502,
@@ -232,14 +538,19 @@ export async function syncConnection(
             )
           continue
         }
-        seen.set(row.key, signature)
         const bankEntry = existing.find(
           (entry) => entry.bank_account_id === accountId && entry.bank_transaction_id === row.key,
         )
-        const adopted = bankEntry ? undefined : available.get(importBase(row))?.shift()
+        if (row.pending && ((bankEntry && !bankEntry.bank_pending) || postedTwin(row, posted)))
+          continue
+        seen.set(row.key, signature)
+        const adopted =
+          bankEntry || row.pending ? undefined : available.get(importBase(row))?.shift()
         const previousEntry = bankEntry ?? adopted
-        let identity = previousEntry?.import_identity ?? ''
-        if (!previousEntry) {
+        const fresh = !previousEntry || !!previousEntry.bank_pending
+        let identity: string | null = previousEntry?.import_identity ?? null
+        if (row.pending) identity = null
+        else if (fresh) {
           let occurrence = 1
           while (occupied.has(importIdentity(row, occurrence))) occurrence++
           identity = importIdentity(row, occurrence)
@@ -252,17 +563,23 @@ export async function syncConnection(
           kind: row.kind,
           description: row.description,
           category:
-            previousEntry?.category ??
-            (row.kind === 'expense' && /pagamento.*fatura/i.test(row.description)
-              ? 'Dívidas'
-              : 'Sem categoria'),
+            previousEntry && previousEntry.category !== 'Sem categoria'
+              ? previousEntry.category
+              : (merchants.get(merchantKey(row.description)) ?? categoryFor(row, cardId !== null)),
           amount: row.amount,
           date: row.date,
-          import_key: previousEntry?.import_key ?? `bank:${accountId}:${row.key}`,
-          import_subject: `user:${connection.owner_id}`,
+          import_key: row.pending
+            ? `pending:${accountId}:${row.key}`
+            : fresh
+              ? `bank:${accountId}:${row.key}`
+              : (previousEntry?.import_key ?? `bank:${accountId}:${row.key}`),
+          import_subject: row.pending ? null : `user:${connection.owner_id}`,
           import_identity: identity,
           bank_account_id: accountId,
           bank_transaction_id: row.key,
+          card_id: cardId ?? '',
+          bank_pending: row.pending ? 1 : 0,
+          installment: row.installment ?? null,
         })
       }
     }
@@ -281,11 +598,14 @@ export async function syncConnection(
         'import_identity',
         'bank_account_id',
         'bank_transaction_id',
+        'card_id',
+        'bank_pending',
+        'installment',
       ]
       statements.push(
         db
           .prepare(
-            `INSERT INTO entries(${columns.join(',')}) SELECT ${columns.map((column) => `json_extract(value,'$.${column}')`).join(',')} FROM json_each(?) WHERE ${fence} ON CONFLICT(id) DO UPDATE SET bank_account_id=excluded.bank_account_id,bank_transaction_id=excluded.bank_transaction_id,bank_active=1,kind=excluded.kind,description=excluded.description,amount=excluded.amount,date=excluded.date`,
+            `INSERT INTO entries(${columns.join(',')}) SELECT ${columns.map((column) => (column === 'card_id' ? `NULLIF(json_extract(value,'$.card_id'),'')` : `json_extract(value,'$.${column}')`)).join(',')} FROM json_each(?) WHERE ${fence} ON CONFLICT(id) DO UPDATE SET bank_account_id=excluded.bank_account_id,bank_transaction_id=excluded.bank_transaction_id,bank_active=1,kind=excluded.kind,category=excluded.category,description=excluded.description,amount=excluded.amount,date=excluded.date,card_id=COALESCE(excluded.card_id,entries.card_id),bank_pending=excluded.bank_pending,installment=excluded.installment`,
           )
           .bind(JSON.stringify(writes), connection.id, lock),
       )
@@ -300,7 +620,8 @@ export async function syncConnection(
     const results = await db.batch(statements)
     if (!results.at(-1)?.meta.changes)
       throw new HttpError(409, 'A conexão mudou durante a atualização. Tente novamente.')
-    return { imported, updated, status: item.status }
+    const paidBills = await payBillsFromBank(db, connection.owner_id)
+    return { imported, updated, paidBills, status: item.status }
   } finally {
     await db
       .prepare(

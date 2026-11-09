@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateSummary } from '../shared/finance.ts'
-import type { Entry, Settings } from '../shared/types.ts'
+import { calculateSummary, debtDueIn } from '../shared/finance.ts'
+import type { CreditCard, Entry, Settings } from '../shared/types.ts'
 
 const settings: Settings = {
   budget: 100_000,
@@ -57,4 +57,63 @@ test('sem saldo bancário: importação manual mantém fórmula original e ignor
     '2026-10-19',
   )
   assert.equal(result.balance, 1_080_000)
+})
+
+test('parcelas a partir da 2ª ficam fora do orçamento e do pagamento de dívida do mês', () => {
+  // Arrange
+  const purchase = { ...entry('first', 10_000, 'expense', true), installment: '1/3' }
+  const later = { ...entry('later', 20_000, 'expense', true), installment: '2/3' }
+  const billInstallment = {
+    ...entry('bill', 30_000, 'expense', true),
+    category: 'Dívidas',
+    installment: '2/3',
+  }
+
+  // Act
+  const summary = calculateSummary(
+    [purchase, later, billInstallment],
+    [],
+    { ...settings, debt_budget: 50_000 },
+    '2026-10',
+    '2026-10-19',
+    100_000,
+  )
+
+  // Assert
+  assert.equal(summary.spent, 10_000)
+  assert.deepEqual(summary.categories, [{ name: 'Outros', amount: 10_000 }])
+  assert.equal(summary.available, 100_000 + 5_000 - 50_000)
+})
+
+test('reserva para dívidas só pesa no mês em que a fatura do cartão conectado vence', () => {
+  // Arrange
+  const card = (bills: CreditCard['bills']): CreditCard => ({
+    id: 'card',
+    owner_id: 'owner',
+    space_id: null,
+    owner_name: 'Pessoa',
+    name: 'Cartão',
+    last_four: '',
+    credit_limit: 0,
+    debt: 500_000,
+    initial_debt: 500_000,
+    monthly_rate: 0,
+    due_day: 15,
+    color: '',
+    bills,
+  })
+  const withDebt = { ...settings, budget: 0, debt_budget: 200_000 }
+  const linked = card([{ month: '2026-12', amount: 200_000 }])
+  const summary = (month: string, today: string) =>
+    calculateSummary([], [], withDebt, month, today, 300_000, undefined, debtDueIn([linked], month))
+
+  // Act
+  const november = summary('2026-11', '2026-11-09')
+  const december = summary('2026-12', '2026-12-01')
+
+  // Assert
+  assert.equal(november.available, 305_000)
+  assert.equal(december.available, 105_000)
+  assert.equal(debtDueIn([card(null)], '2026-11'), true)
+  assert.equal(debtDueIn([], '2026-11'), true)
 })

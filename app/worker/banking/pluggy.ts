@@ -1,3 +1,6 @@
+/** MeuPluggy connector: trial credentials reach the user's own real accounts through it. */
+export const MEU_PLUGGY_ID = 200
+
 export type PluggyConnector = {
   id: number
   name: string
@@ -259,7 +262,7 @@ export class PluggyClient {
     for (const value of connectors)
       this.connectorCache.set(value.id, { value, expiresAt: Date.now() + 300_000 })
     return connectors.filter((row) =>
-      sandbox ? row.isSandbox : row.isOpenFinance && !row.isSandbox,
+      sandbox ? row.isSandbox || row.id === MEU_PLUGGY_ID : row.isOpenFinance && !row.isSandbox,
     )
   }
 

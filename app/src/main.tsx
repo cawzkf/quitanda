@@ -4,6 +4,7 @@ import { AppRoutes } from './app/AppRoutes'
 import { BancaProvider } from './state/banca'
 import { AppProvider } from './state/AppContext'
 import { applyTheme, readTheme } from './state/theme'
+import { DemoBanner } from './components/DemoBanner'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
         >
           <AppRoutes />
         </Suspense>
+        <DemoBanner />
       </AppProvider>
     </BancaProvider>
   </StrictMode>,

@@ -1,10 +1,13 @@
 import { value } from '../lib/form'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Upload } from 'lucide-react'
+import { parseBoleto } from '../../shared/boleto'
 import { categories, type CreditCard, type Entry, type Bill } from '../../shared/types'
 import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
 import { cents, inputMoney, money } from '../lib/money'
 import { AsyncForm, Field } from './ui/Forms'
+import { DateField } from './ui/DateField'
 import { Modal } from './ui/Modal'
 
 function ScopeNote() {
@@ -108,17 +111,14 @@ export function EntryForm({
               ))}
             </select>
           </Field>
-          <Field label="Data">
-            <input
-              name="date"
-              disabled={!!entry?.bank_account_id}
-              type="date"
-              required
-              defaultValue={entry?.date ?? data!.today}
-              min="1900-01-01"
-              max={data!.today}
-            />
-          </Field>
+          <DateField
+            label="Data"
+            name="date"
+            isDisabled={!!entry?.bank_account_id}
+            required
+            defaultValue={entry?.date ?? data!.today}
+            max={data!.today}
+          />
         </div>
         <Field label="Cartão">
           <select
@@ -138,8 +138,93 @@ export function EntryForm({
     </Modal>
   )
 }
+/** Fills a new bill from a pasted boleto line or a boleto PDF; the person still reviews and saves. */
+function BoletoFill({
+  today,
+  onRead,
+}: {
+  today: string
+  onRead: (boleto: { amount: number | null; dueDate: string | null; payee?: string }) => void
+}) {
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
+  const [reading, setReading] = useState(false)
+  const done = (boleto: { amount: number | null; dueDate: string | null; payee?: string }) => {
+    onRead(boleto)
+    const filled = [
+      boleto.amount && 'valor',
+      boleto.dueDate && 'vencimento',
+      boleto.payee && 'nome',
+    ]
+      .filter(Boolean)
+      .join(', ')
+    setStatus({
+      ok: true,
+      text: boleto.dueDate
+        ? `Preenchido pelo boleto: ${filled}. Confira antes de salvar.`
+        : `Preenchido pelo boleto: ${filled}. Este tipo de boleto não traz vencimento; informe a data.`,
+    })
+  }
+  return (
+    <div className="boleto-fill">
+      <Field label="Código do boleto (opcional)">
+        <input
+          inputMode="numeric"
+          placeholder="Cole a linha digitável"
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, '')
+            if (digits.length < 44) return setStatus(null)
+            const boleto = parseBoleto(digits, today)
+            if (boleto) done(boleto)
+            else
+              setStatus({
+                ok: false,
+                text: 'Código inválido. Confira se copiou todos os números.',
+              })
+          }}
+        />
+      </Field>
+      <label className="upload-zone boleto-upload">
+        <Upload size={20} />
+        <strong>{reading ? 'Lendo o boleto…' : 'Ou envie o PDF do boleto'}</strong>
+        <span>O arquivo é lido no navegador e não é guardado.</span>
+        <input
+          type="file"
+          aria-label="PDF do boleto"
+          accept=".pdf,application/pdf"
+          disabled={reading}
+          onChange={async (event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            if (file.size > 5 * 1024 * 1024)
+              return setStatus({ ok: false, text: 'Use um PDF com até 5 MB.' })
+            setReading(true)
+            try {
+              done(await (await import('../lib/import/pdf')).readPdfBoleto(file, today))
+            } catch (error) {
+              setStatus({
+                ok: false,
+                text: error instanceof Error ? error.message : 'Não consegui ler este PDF.',
+              })
+            } finally {
+              setReading(false)
+            }
+          }}
+        />
+      </label>
+      {status && (
+        <p role="status" className={`text-sm ${status.ok ? 'text-ink-green' : 'text-ink-danger'}`}>
+          {status.text}
+        </p>
+      )}
+    </div>
+  )
+}
 export function BillForm({ onClose, bill }: { onClose: () => void; bill?: Bill }) {
   const { mutate, data, notify } = useApp()
+  const description = useRef<HTMLInputElement>(null)
+  const amount = useRef<HTMLInputElement>(null)
+  const [dueDate, setDueDate] = useState(bill?.due_date ?? data!.today)
   return (
     <Modal title={bill ? 'Editar conta a pagar' : 'Adicionar conta a pagar'} onClose={onClose}>
       <AsyncForm
@@ -157,8 +242,20 @@ export function BillForm({ onClose, bill }: { onClose: () => void; bill?: Bill }
         }}
       >
         <ScopeNote />
+        {!bill && (
+          <BoletoFill
+            today={data!.today}
+            onRead={(boleto) => {
+              if (boleto.amount && amount.current) amount.current.value = inputMoney(boleto.amount)
+              if (boleto.dueDate) setDueDate(boleto.dueDate)
+              if (boleto.payee && description.current && !description.current.value)
+                description.current.value = boleto.payee
+            }}
+          />
+        )}
         <Field label="Nome da conta">
           <input
+            ref={description}
             name="description"
             defaultValue={bill?.description}
             required
@@ -170,6 +267,7 @@ export function BillForm({ onClose, bill }: { onClose: () => void; bill?: Bill }
         <div className="form-grid">
           <Field label="Valor (R$)">
             <input
+              ref={amount}
               name="amount"
               inputMode="decimal"
               defaultValue={bill ? inputMoney(bill.amount) : undefined}
@@ -177,16 +275,13 @@ export function BillForm({ onClose, bill }: { onClose: () => void; bill?: Bill }
               placeholder="0,00"
             />
           </Field>
-          <Field label="Vencimento">
-            <input
-              name="due_date"
-              type="date"
-              required
-              defaultValue={bill?.due_date ?? data!.today}
-              min="1900-01-01"
-              max="2200-12-31"
-            />
-          </Field>
+          <DateField
+            label="Vencimento"
+            name="due_date"
+            required
+            value={dueDate}
+            onChange={setDueDate}
+          />
         </div>
         <Field label="Categoria">
           <select name="category" defaultValue={bill?.category ?? 'Moradia'}>

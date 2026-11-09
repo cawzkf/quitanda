@@ -1,4 +1,4 @@
-import type { Bill, CreditCard, Entry, Settings, CategoryLimit } from '../../shared/types'
+import type { Bill, CreditCard, Entry, Settings, CategoryLimit, Wish } from '../../shared/types'
 import type { ScopeInfo } from '../scope'
 import { addMonths } from '../../shared/finance'
 import { defaultSettings, type FinanceReader, type FinancialRecords } from '../snapshot'
@@ -43,11 +43,21 @@ export class D1FinanceRepository implements FinanceReader {
           "SELECT SUM(CASE WHEN active=1 THEN balance ELSE 0 END) AS amount, MIN(last_synced_at) AS updatedAt FROM bank_accounts WHERE owner_id=? AND type='BANK' AND currency='BRL'",
         )
         .bind(info.subject.startsWith('user:') ? info.value : ''),
+      this.db
+        .prepare(
+          `SELECT r.*,u.name AS owner_name FROM wishes r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bought_at IS NULL ORDER BY r.target_date,r.created_at`,
+        )
+        .bind(info.value),
     ])
     const entries = results[0].results as Entry[]
     const ledger = results[1].results[0] as { net: number; manualNet: number; count: number }
     const bills = results[2].results as Bill[]
-    const cards = results[3].results as CreditCard[]
+    const cards = (results[3].results as (CreditCard & { bill_schedule?: string | null })[]).map(
+      ({ bill_schedule, ...card }) => ({
+        ...card,
+        bills: bill_schedule ? (JSON.parse(bill_schedule) as CreditCard['bills']) : null,
+      }),
+    )
     const settings = (results[4].results[0] as Settings | undefined) ?? defaultSettings
 
     const categoryLimits = results[5].results as CategoryLimit[]
@@ -62,6 +72,7 @@ export class D1FinanceRepository implements FinanceReader {
       totals: { net: ledger.net, manualNet: ledger.manualNet },
       bills,
       cards,
+      wishes: results[7].results as Wish[],
       settings,
       categoryLimits,
       bankBalance,

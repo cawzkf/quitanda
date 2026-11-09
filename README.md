@@ -36,7 +36,7 @@ O saldo e os lançamentos pessoais não são somados automaticamente ao espaço 
 - Cadastro, login, logout, alteração de nome e senha; sessões persistidas no servidor.
 - Visão geral com saldo, limite diário estimado, contas abertas e andamento da quitação.
 - Gastos agrupados por dia, com busca por descrição/valor, filtros por mês/categoria/cartão/autor, edição, exclusão e exportação CSV. Receitas ficam disponíveis em Mais opções.
-- Limites por categoria, mês e banca, com alertas e edição. Sugestões de categoria dependem de aceitação explícita.
+- Limites por categoria, mês e banca, com alertas e edição. Lançamentos do banco conectado chegam com a categoria informada pelo banco; as sugestões por descrição dependem de aceitação explícita.
 - Contas a pagar com edição, exclusão, histórico e confirmação de pagamento.
 - Cartões com identificação parcial, limite, saldo devedor, taxa mensal, edição e registro de pagamentos.
 - Simulação de quitação por maiores taxas ou menores dívidas, com gráfico e tabela mensal.

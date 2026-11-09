@@ -10,7 +10,11 @@ import { Modal } from '../components/ui/Modal'
 import { AsyncForm, Field } from '../components/ui/Forms'
 import { CardForm, CardPayment } from '../components/FinancialForms'
 import { ImportForm } from '../components/ImportForm'
+import { CardBills } from '../components/CardBills'
 import { cents, money } from '../lib/money'
+
+/** Bank-linked cards keep the whole used limit as debt; the current bill is the first one. */
+const currentBill = (card: CreditCard) => card.bills?.[0]?.amount ?? card.debt
 
 export default function Cards() {
   const navigate = useNavigate()
@@ -23,8 +27,14 @@ export default function Cards() {
   const [importing, setImporting] = useState(false)
   const cards = data!.cards
   const card = cards.find((card) => card.id === selected) ?? cards[0]
-  const total = cards.reduce((sum, card) => sum + card.debt, 0)
+  const total = cards.reduce((sum, card) => sum + currentBill(card), 0)
   const attention = cards.filter((card) => card.monthly_rate > 0 && card.debt > 0).length
+  const actions = card && {
+    card,
+    onEdit: () => setEditing(card),
+    onRemove: () => setRemove(card),
+    onPayment: (amount?: number) => setPayment({ card, amount }),
+  }
   return (
     <>
       <PageHeader
@@ -77,7 +87,7 @@ export default function Cards() {
                       : ' · em dia'}
                   </small>
                 </span>
-                <strong>{money(item.debt)}</strong>
+                <strong>{money(currentBill(item))}</strong>
                 <ChevronRight className="card-list-chevron" size={18} />
               </button>
             ))}
@@ -90,13 +100,13 @@ export default function Cards() {
               <ChevronLeft size={20} />
               Cartões
             </button>
-            <CardDetail
-              key={card.id}
-              card={card}
-              onEdit={() => setEditing(card)}
-              onRemove={() => setRemove(card)}
-              onPayment={(amount) => setPayment({ card, amount })}
-            />
+            <CardDetail key={card.id} part="summary" {...actions} />
+            <div className="card-pay-inline">
+              <CardDetail key={card.id} part="pay" {...actions} />
+            </div>
+          </div>
+          <div className="card-pay-side">
+            <CardDetail key={card.id} part="pay" {...actions} />
           </div>
         </div>
       )}
@@ -135,13 +145,16 @@ export default function Cards() {
   )
 }
 
+/** "summary" is the card and its bills; "pay" is how to pay, shown beside the card list on wide screens. */
 function CardDetail({
   card,
+  part,
   onEdit,
   onRemove,
   onPayment,
 }: {
   card: CreditCard
+  part: 'summary' | 'pay'
   onEdit: () => void
   onRemove: () => void
   onPayment: (amount?: number) => void
@@ -153,57 +166,78 @@ function CardDetail({
   const [minimum, setMinimum] = useState(0)
   const [confirm, setConfirm] = useState(false)
   const own = card.owner_id === session!.user.id
+  const linked = !!card.bank_account_id
+  const bill = currentBill(card)
   const monthlyRate = rate / 10000
   const installment = monthlyRate
-    ? Math.round((card.debt * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -count)))
-    : Math.ceil(card.debt / count)
+    ? Math.round((bill * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -count)))
+    : Math.ceil(bill / count)
   const total = installment * count
   const usage = card.credit_limit ? Math.round((card.debt / card.credit_limit) * 100) : 0
+  const billMonth = card.bills?.[0]?.month ?? data!.month
   const due = new Date(
-    `${data!.month}-${String(Math.min(card.due_day, new Date(Number(data!.month.slice(0, 4)), Number(data!.month.slice(5)), 0).getDate())).padStart(2, '0')}T12:00:00Z`,
+    `${billMonth}-${String(Math.min(card.due_day, new Date(Number(billMonth.slice(0, 4)), Number(billMonth.slice(5)), 0).getDate())).padStart(2, '0')}T12:00:00Z`,
   )
-  return (
-    <section className="prototype-panel card-detail-panel">
-      <header className="card-detail-header">
-        <div className="card-face" style={{ backgroundColor: card.color }}>
-          <strong>{card.name}</strong>
-          <span>•••• {card.last_four || '••••'}</span>
-        </div>
-        <div className="mobile-card-heading">
-          <h1>{card.name}</h1>
-          <p>
-            Fatura de {money(card.debt)}, vence {String(card.due_day).padStart(2, '0')}/
-            {data!.month.slice(5)}
+  if (part === 'summary')
+    return (
+      <section className="prototype-panel card-detail-panel">
+        <header className="card-detail-header">
+          <div className="card-face" style={{ backgroundColor: card.color }}>
+            <strong>{card.name}</strong>
+            <span>•••• {card.last_four || '••••'}</span>
+          </div>
+          <div className="mobile-card-heading">
+            <h1>{card.name}</h1>
+            <p>
+              Fatura de {money(bill)}, vence {String(card.due_day).padStart(2, '0')}/
+              {billMonth.slice(5)}
+            </p>
+          </div>
+          <dl>
+            <div>
+              <dt>Fatura</dt>
+              <dd>{money(bill)}</dd>
+              {linked && card.debt > bill && <small>{money(card.debt)} no total</small>}
+            </div>
+            <div>
+              <dt>Vence</dt>
+              <dd>
+                {due.toLocaleDateString('pt-BR', {
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: 'UTC',
+                })}
+              </dd>
+              <small>dia {card.due_day}</small>
+            </div>
+            <div>
+              <dt>Limite usado</dt>
+              <dd>{usage}%</dd>
+              <small>de {money(card.credit_limit)}</small>
+            </div>
+          </dl>
+        </header>
+        {card.debt > 0 && card.monthly_rate > 0 && (
+          <p className="card-rate-alert">
+            <CircleAlert size={18} />
+            <span>
+              Saldo devedor com taxa cadastrada de{' '}
+              {(card.monthly_rate / 100).toLocaleString('pt-BR')}% ao mês.
+            </span>
           </p>
-        </div>
-        <dl>
-          <div>
-            <dt>Fatura</dt>
-            <dd>{money(card.debt)}</dd>
-          </div>
-          <div>
-            <dt>Vence</dt>
-            <dd>
-              {due.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}
-            </dd>
-            <small>dia {card.due_day}</small>
-          </div>
-          <div>
-            <dt>Limite usado</dt>
-            <dd>{usage}%</dd>
-            <small>de {money(card.credit_limit)}</small>
-          </div>
-        </dl>
-      </header>
-      {card.debt > 0 && card.monthly_rate > 0 && (
-        <p className="card-rate-alert">
-          <CircleAlert size={18} />
-          <span>
-            Saldo devedor com taxa cadastrada de {(card.monthly_rate / 100).toLocaleString('pt-BR')}
-            % ao mês.
-          </span>
-        </p>
-      )}
+        )}
+        {card.bills?.length ? (
+          <CardBills
+            bills={card.bills}
+            dueDay={card.due_day}
+            limit={card.credit_limit}
+            debt={card.debt}
+          />
+        ) : null}
+      </section>
+    )
+  return (
+    <section className="prototype-panel card-detail-panel card-pay-panel">
       <h2>Como pagar esta fatura?</h2>
       <div className="card-payment-options" role="group" aria-label="Como pagar esta fatura">
         <button
@@ -217,7 +251,7 @@ function CardDetail({
             <small>Encerra o saldo devedor registrado</small>
           </span>
           <span className="card-option-value">
-            <strong>{money(card.debt)}</strong>
+            <strong>{money(bill)}</strong>
             <small>sem juros futuros</small>
           </span>
         </button>
@@ -237,7 +271,7 @@ function CardDetail({
             </span>
             <span className="card-option-value">
               <strong>{money(total)}</strong>
-              <small>{money(total - card.debt)} de juros</small>
+              <small>{money(total - bill)} de juros</small>
             </span>
           </button>
           {choice === 'installments' && (
@@ -299,7 +333,7 @@ function CardDetail({
                 onBlur={(event) => {
                   try {
                     const value = cents(event.target.value)
-                    if (value > 0 && value <= card.debt) setMinimum(value)
+                    if (value > 0 && value <= bill) setMinimum(value)
                   } catch {
                     setMinimum(0)
                   }
@@ -313,13 +347,15 @@ function CardDetail({
         <p>
           {choice === 'installments'
             ? 'Confira a taxa e as condições no app do banco antes de contratar.'
-            : 'Registre aqui somente pagamentos já realizados no banco.'}
+            : linked
+              ? 'Os pagamentos chegam pela conexão do banco.'
+              : 'Registre aqui somente pagamentos já realizados no banco.'}
         </p>
         <Link to="/gastos">Ver lançamentos</Link>
-        {own && (
+        {own && !(linked && choice !== 'installments') && (
           <Button
             variant="primary"
-            isDisabled={!card.debt || (choice === 'minimum' && !minimum)}
+            isDisabled={!bill || (choice === 'minimum' && !minimum)}
             onPress={() =>
               choice === 'installments'
                 ? setConfirm(true)

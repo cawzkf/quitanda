@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   FileDown,
+  Fingerprint,
   LockKeyhole,
   ShieldCheck,
 } from 'lucide-react'
@@ -14,9 +15,51 @@ import { value } from '../lib/form'
 import { useApp } from '../state/useApp'
 import { AsyncForm, Field } from '../components/ui/Forms'
 import { Button } from '../components/ui/Button'
+import { passkeyAddress, passkeysSupported, signInWithPasskey } from '../lib/passkeys'
+
+function PasskeySignIn({ onDone }: { onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const address = passkeyAddress()
+  return (
+    <div className="passkey-signin">
+      <span className="passkey-divider">ou</span>
+      {address ? (
+        <p className="muted text-sm">
+          Para entrar com biometria, abra a Quitanda por <a href={address}>localhost</a>.
+        </p>
+      ) : (
+        <Button
+          className="w-full"
+          isDisabled={busy}
+          onPress={async () => {
+            setBusy(true)
+            setProblem('')
+            try {
+              await signInWithPasskey()
+              await onDone()
+            } catch (error) {
+              setProblem((error as Error).message)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <Fingerprint size={17} />
+          {busy ? 'Aguardando confirmação…' : 'Entrar com biometria'}
+        </Button>
+      )}
+      {problem && (
+        <p role="alert" className="form-error">
+          {problem}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function Auth() {
-  const { login, error } = useApp()
+  const { login, error, refreshSession } = useApp()
   const navigate = useNavigate()
   const [screen, setScreen] = useState<'start' | 'login' | 'register'>('start')
   const [method, setMethod] = useState<'bank' | 'import'>('bank')
@@ -199,6 +242,15 @@ export function Auth() {
                 <p role="alert" className="form-error">
                   {error}
                 </p>
+              )}
+              {!register && passkeysSupported() && (
+                <PasskeySignIn
+                  onDone={async () => {
+                    await refreshSession()
+                    if (!invitation && importAfterLogin) navigate('/gastos?importar=1')
+                    else if (!invitation && bankAfterLogin) navigate('/ajustes?conectar=1')
+                  }}
+                />
               )}
               <p className="entry-account-links">
                 {register ? 'Já tem uma conta?' : 'Primeira vez por aqui?'}{' '}

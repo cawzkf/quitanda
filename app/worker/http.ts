@@ -7,6 +7,8 @@ export interface Env {
   PLUGGY_CLIENT_ID?: string
   PLUGGY_CLIENT_SECRET?: string
   PLUGGY_SANDBOX?: string
+  /** "true" on the demonstration instance: fictitious banks only. */
+  QUITANDA_DEMO?: string
   PLUGGY_WEBHOOK_SECRET?: string
 }
 export type HttpContext = {

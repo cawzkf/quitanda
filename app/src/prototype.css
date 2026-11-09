@@ -158,6 +158,531 @@
   font-size: 19px;
   margin-bottom: 16px;
 }
+.card-pay-side {
+  display: none;
+}
+@media (min-width: 1101px) {
+  .prototype-cards-grid:has(.card-pay-side) {
+    grid-template-columns: clamp(300px, 26vw, 380px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .prototype-cards-grid > .card-selector {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .prototype-cards-grid > .card-detail-view {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+  }
+  .card-pay-side {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .card-pay-inline {
+    display: none;
+  }
+}
+.card-pay-panel {
+  min-height: 0;
+}
+.card-pay-inline .card-pay-panel {
+  margin-top: 16px;
+}
+.card-pay-side .card-pay-panel {
+  padding: 18px 16px;
+}
+.card-pay-side .card-pay-panel > h2 {
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+@media (max-width: 1399px) {
+  .card-pay-side button.card-payment-choice,
+  .card-pay-side .card-installments > button,
+  .card-pay-side .card-minimum-button {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .card-pay-side .card-option-value {
+    width: 100%;
+    padding-left: 30px;
+    text-align: left;
+  }
+}
+.card-pay-side .card-payment-choice {
+  padding: 11px 12px;
+}
+.card-pay-side .card-installment-inputs {
+  margin-left: 0;
+}
+.card-pay-side .card-installment-inputs > div {
+  flex-wrap: wrap;
+}
+.card-pay-side .card-detail-footer {
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-top: 16px;
+}
+.date-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--surface-card);
+  padding: 0 4px 0 12px;
+  min-height: 40px;
+}
+.date-group[data-focus-within] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.date-group[data-disabled] {
+  background: var(--surface-hover);
+}
+.date-input {
+  display: flex;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+.date-segment {
+  padding: 0 1px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.date-segment[data-type='literal'] {
+  padding: 0 2px;
+  color: var(--text-secondary);
+}
+.date-segment[data-placeholder] {
+  color: var(--icon-muted);
+}
+.date-segment[data-focused] {
+  outline: none;
+  background: var(--brand-green);
+  color: var(--text-on-brand);
+}
+.date-trigger {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+.date-trigger[data-hovered],
+.date-trigger[data-pressed] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.date-field [slot='description'] {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.date-popover {
+  z-index: 200;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px #0003;
+  padding: 14px;
+}
+.date-dialog {
+  outline: none;
+}
+.date-calendar header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.date-calendar header h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+  text-transform: capitalize;
+  color: var(--text-primary);
+}
+.date-calendar header button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+.date-calendar header button[data-hovered] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.date-calendar table {
+  border-collapse: collapse;
+}
+.date-calendar th {
+  padding-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: lowercase;
+}
+.date-cell {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  margin: 1px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.date-cell[data-outside-month] {
+  display: none;
+}
+.date-cell[data-hovered] {
+  background: var(--surface-hover);
+}
+.date-cell[data-today] {
+  box-shadow: inset 0 0 0 1px var(--brand-green);
+  color: var(--text-green);
+  font-weight: 600;
+}
+.date-cell[data-selected] {
+  background: var(--brand-green);
+  color: var(--text-on-brand);
+  font-weight: 600;
+}
+.date-cell[data-disabled],
+.date-cell[data-unavailable] {
+  color: var(--icon-muted);
+  cursor: default;
+}
+.date-cell[data-focus-visible] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.month-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.month-dialog header h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+.month-dialog header button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+.month-dialog header button[data-hovered] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 4px;
+}
+.month-cell {
+  width: auto;
+  text-transform: capitalize;
+}
+.month-field {
+  width: 100%;
+  text-align: left;
+  text-transform: capitalize;
+  min-height: 40px;
+  padding-right: 10px;
+}
+.month-field-icon {
+  color: var(--text-secondary);
+}
+.demo-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  z-index: 150;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: var(--brand-orange-soft);
+  color: var(--text-orange);
+  border: 1px solid var(--brand-orange);
+  font-size: 12px;
+  box-shadow: 0 6px 18px #0002;
+}
+.demo-banner code {
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .demo-banner {
+    bottom: 84px;
+    border-radius: 12px;
+  }
+}
+.passkey-signin {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+.passkey-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.passkey-divider::before,
+.passkey-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-default);
+}
+.settings-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bills-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.bills-actions .mt-auto {
+  margin-top: 0;
+}
+.bills-actions .bills-all {
+  margin-left: auto;
+}
+@media (min-width: 1101px) and (min-height: 640px) {
+  .route-inicio .page-content {
+    height: 100dvh;
+    min-height: 0;
+    padding-top: 20px;
+    padding-bottom: 20px;
+    gap: 16px;
+  }
+  .route-inicio .overview-grid {
+    gap: 14px;
+  }
+  .route-inicio .overview-grid {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .route-inicio .overview-bills,
+  .route-inicio .overview-tips {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .route-inicio .tips-content > time,
+  .route-inicio .tips-table {
+    display: none;
+  }
+}
+.wish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.wish-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.wish-card > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.wish-card > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.wish-card h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.wish-card header p {
+  margin: 2px 0;
+  font-size: 14px;
+}
+.wish-card header small,
+.wish-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.wish-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface-hover);
+}
+.wish-status {
+  flex: none;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--brand-green-soft);
+  color: var(--text-green);
+}
+.wish-card[data-status='tight'] .wish-status {
+  background: var(--brand-orange-soft);
+  color: var(--text-orange);
+}
+.wish-card[data-status='no'] .wish-status {
+  background: var(--status-danger-soft);
+  color: var(--text-danger);
+}
+.wish-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.wish-checks li {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 3px solid var(--brand-green);
+}
+.wish-checks li[data-ok='false'] {
+  border-left-color: var(--status-danger);
+}
+.wish-checks strong {
+  font-weight: 600;
+}
+.wish-card > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wish-card > footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  color: var(--text-green);
+  font-size: 13px;
+}
+.boleto-fill {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-default);
+}
+.boleto-upload {
+  padding: 14px;
+}
+.card-bills {
+  margin-bottom: 24px;
+}
+.card-bills h2 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+.card-bills-chart {
+  height: 180px;
+}
+.card-bills-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+.card-bills-detail > div {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.card-bills-detail span,
+.card-bills-detail small {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.card-bills-detail strong {
+  font-size: 22px;
+}
+.card-bills-detail button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  color: var(--text-primary);
+}
+.card-bills-detail button:disabled {
+  opacity: 0.35;
+}
+.card-bills-detail .card-bills-free {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--brand-green-soft);
+  color: var(--text-green);
+}
+.card-bills-detail .card-bills-free strong {
+  font-size: 13px;
+}
+.card-bills-items {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border-top: 1px solid var(--border-default);
+}
+.card-bills-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-default);
+  font-size: 14px;
+}
+.card-bills-items span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-bills-items small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.card-bills-items strong {
+  white-space: nowrap;
+}
 .card-payment-options {
   display: flex;
   flex-direction: column;
@@ -235,12 +760,14 @@ button.card-payment-choice,
   color: var(--text-green);
 }
 .card-detail-footer p {
-  flex: 1;
-  max-width: 280px;
+  flex: 0 1 auto;
   line-height: 18px;
 }
 .card-detail-footer a {
   white-space: nowrap;
+}
+.card-detail-footer > button {
+  margin-left: auto;
 }
 .card-detail-tools {
   display: flex;
@@ -799,25 +1326,18 @@ button.card-payment-choice,
   width: 20px;
   height: 26px;
 }
-.spending-month label {
-  position: relative;
+.spending-month .spending-month-trigger {
+  width: auto;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--text-primary);
   text-transform: capitalize;
 }
-.spending-month input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.spending-month input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  cursor: pointer;
+.spending-month .spending-month-trigger[data-hovered] {
+  background: var(--surface-hover);
 }
 .spending-search {
   flex: 1;
@@ -972,6 +1492,20 @@ button.card-payment-choice,
   padding: 2px 8px;
   background: var(--status-danger-soft);
   color: var(--text-danger);
+  font-weight: 600;
+}
+.spending-pending {
+  border-radius: 99px;
+  padding: 2px 8px;
+  background: var(--brand-orange-soft);
+  color: var(--text-orange);
+  font-weight: 600;
+}
+.spending-installment {
+  border-radius: 99px;
+  padding: 2px 8px;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 .spending-owner {

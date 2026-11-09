@@ -7,12 +7,17 @@ export const limitCategories = [
   'Transporte',
   'Assinaturas',
   'Saúde',
+  'Estética',
   'Lazer',
   'Educação',
   'Dívidas',
   'Outros',
 ]
 export const categoryLabel = (category: string) => (category === 'Moradia' ? 'Casa' : category)
+export const categoryNotice = (result?: { updated?: number }) =>
+  result?.updated && result.updated > 1
+    ? `Categoria aplicada a ${result.updated} lançamentos deste estabelecimento.`
+    : 'Categoria atualizada.'
 export const unclassified = (entry: Entry) => entry.category === 'Sem categoria'
 export function suggestedCategory(description: string): string | undefined {
   const text = description.toLocaleLowerCase('pt-BR')
@@ -20,6 +25,8 @@ export function suggestedCategory(description: string): string | undefined {
   if (/netflix|spotify|prime video|assinatura/.test(text)) return 'Assinaturas'
   if (/uber|99app|combustível|posto de gasolina/.test(text)) return 'Transporte'
   if (/supermercado|pão de açúcar|carrefour|atacadão/.test(text)) return 'Mercado'
+  if (/estética|estetica|salão|salao|manicure|cabeleireir|barbearia|depila/.test(text))
+    return 'Estética'
 }
 export function dayLabel(date: string, today: string) {
   const label = new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', {

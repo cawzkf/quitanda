@@ -206,6 +206,7 @@ test('Pluggy: Sandbox lista bancos fictícios e produção permite somente Open 
     { id: 2, name: 'Banco sintético regulado', isOpenFinance: true, isSandbox: true },
     { id: 3, name: 'Conector direto', isOpenFinance: false, isSandbox: false },
     { id: 4, name: 'Fluxo básico fictício', isOpenFinance: false, isSandbox: true },
+    { id: 200, name: 'MeuPluggy', isOpenFinance: false, isSandbox: false },
   ]
   const { client } = provider(({ url }) => {
     assert.equal(url.pathname, '/connectors')
@@ -221,7 +222,7 @@ test('Pluggy: Sandbox lista bancos fictícios e produção permite somente Open 
   )
   assert.deepEqual(
     (await client.listConnectors(true)).map((row) => row.id),
-    [2, 4],
+    [2, 4, 200],
   )
 })
 

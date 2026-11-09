@@ -6,6 +6,7 @@ const Cards = lazy(() => import('../screens/Cards'))
 const Plan = lazy(() => import('../screens/Plan'))
 const Projection = lazy(() => import('../screens/Projection'))
 const Spending = lazy(() => import('../screens/Spending'))
+const Wishes = lazy(() => import('../screens/Wishes'))
 const Chat = lazy(() => import('../screens/Chat'))
 const Settings = lazy(() => import('../screens/Settings'))
 const Invite = lazy(() => import('../screens/Invite'))
@@ -31,6 +32,7 @@ const router = createHashRouter([
       { path: 'cartoes', element: <Cards /> },
       { path: 'plano', element: <Plan /> },
       { path: 'projecao', element: <Projection /> },
+      { path: 'desejos', element: <Wishes /> },
       { path: 'gastos', element: <Spending /> },
       { path: 'conversar', element: <Chat /> },
       { path: 'ajustes', element: <Settings /> },

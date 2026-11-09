@@ -13,6 +13,7 @@ import { Modal } from '../components/ui/Modal'
 import { BudgetForm } from '../components/FinancialForms'
 import { ImportForm } from '../components/ImportForm'
 import { BankConnections } from '../components/BankConnections'
+import { PasskeySettings } from '../components/PasskeySettings'
 
 export default function Settings() {
   const { session, data, refreshSession, logout, mutate, notify } = useApp()
@@ -59,19 +60,7 @@ export default function Settings() {
         <div className="section-stack">
           <section className="prototype-panel">
             <h2>Privacidade e segurança</h2>
-            <div className="settings-row">
-              <div>
-                <strong>Biometria</strong>
-                <small>Ainda não disponível nesta versão</small>
-              </div>
-              <button
-                className="prototype-switch"
-                role="switch"
-                aria-label="Biometria indisponível"
-                aria-checked="false"
-                disabled
-              />
-            </div>
+            <PasskeySettings />
             <div className="settings-row">
               <div>
                 <strong>Conversa privada</strong>

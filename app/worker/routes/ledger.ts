@@ -1,6 +1,6 @@
 import { HttpError } from '../errors'
 import { type AuthorizedContext, json, id } from '../http'
-import { amount, category, date, readBody, text } from '../validation'
+import { amount, category, date, readBody, text, type Body } from '../validation'
 import { scopeInfo } from '../scope'
 import { getSnapshot } from '../snapshot'
 import { owned } from '../resource'
@@ -11,6 +11,30 @@ import { existingImportIdentities, type ExistingImport } from '../../shared/impo
 /** LIKE pattern escaped with '\'. SQLite ignores case only for ASCII, so accented capitals must match. */
 function containsPattern(query: string) {
   return `%${query.replace(/[\\%_]/g, '\\$&')}%`
+}
+/** Validated wish columns, in INSERT/UPDATE order after the ownership columns. */
+async function wishFields(
+  context: AuthorizedContext,
+  body: Body,
+  wish?: { space_id: unknown; owner_id: unknown },
+) {
+  const installments = amount(body, 'installments', 1, 48)
+  const link = typeof body.link === 'string' ? body.link.trim() : ''
+  if (link && (link.length > 500 || !/^https?:\/\//i.test(link)))
+    throw new HttpError(400, 'Use um link que comece com http:// ou https://.')
+  const note = typeof body.note === 'string' ? body.note.trim() : ''
+  if (note.length > 300) throw new HttpError(400, 'Use uma nota com até 300 caracteres.')
+  return [
+    text(body, 'name', 120),
+    amount(body, 'price', 1),
+    installments,
+    installments > 1 ? amount(body, 'monthly_rate', 0, 10000) : 0,
+    await entryCard(context, body, wish),
+    date(body, 'target_date'),
+    link,
+    note,
+    body.simulate === true ? 1 : 0,
+  ] as const
 }
 export async function ledgerRoutes(context: AuthorizedContext): Promise<Response | undefined> {
   const { request, db, path, method, url, user, session, scope, info, month, finance } = context
@@ -227,6 +251,50 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
           .bind(entryId, bill.id, user.id, entryId),
       ])
       if (!result[0].meta.changes) throw new HttpError(409, 'Essa conta já foi paga.')
+      return json({ ok: true })
+    }
+  }
+  if (path === '/api/wishes' && method === 'POST') {
+    scopeInfo(session, scope, true)
+    const body = await readBody(request)
+    const wishId = id()
+    await db
+      .prepare(
+        'INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,card_id,target_date,link,note,simulate) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .bind(wishId, user.id, info.spaceId, ...(await wishFields(context, body)))
+      .run()
+    return json({ id: wishId }, 201)
+  }
+  const wishMatch = path.match(/^\/api\/wishes\/([^/]+)(\/bought)?$/)
+  if (wishMatch) {
+    const wish = await owned(db, 'wishes', wishMatch[1], user.id)
+    if (method === 'PATCH' && !wishMatch[2]) {
+      const body = await readBody(request)
+      await db
+        .prepare(
+          'UPDATE wishes SET name=?,price=?,installments=?,monthly_rate=?,card_id=?,target_date=?,link=?,note=?,simulate=? WHERE id=? AND owner_id=?',
+        )
+        .bind(
+          ...(await wishFields(context, body, {
+            space_id: wish.space_id,
+            owner_id: wish.owner_id,
+          })),
+          wish.id,
+          user.id,
+        )
+        .run()
+      return json({ ok: true })
+    }
+    if (method === 'DELETE' && !wishMatch[2]) {
+      await db.prepare('DELETE FROM wishes WHERE id=? AND owner_id=?').bind(wish.id, user.id).run()
+      return json({ ok: true })
+    }
+    if (method === 'POST' && wishMatch[2]) {
+      await db
+        .prepare('UPDATE wishes SET bought_at=? WHERE id=? AND owner_id=? AND bought_at IS NULL')
+        .bind(todayInManaus(), wish.id, user.id)
+        .run()
       return json({ ok: true })
     }
   }

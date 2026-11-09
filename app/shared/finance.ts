@@ -74,6 +74,21 @@ export function calculatePlan(cards: CreditCard[], settings: Settings, month: st
   }
 }
 
+/** Card installments after the first belong to their bill and are already part of the card debt. */
+export function laterInstallment(installment?: string | null) {
+  return !!installment && Number(installment.split('/')[0]) >= 2
+}
+
+/** Money moved to or from the person's own investments: neither spending nor income. */
+export const ownMoney = (entry: Pick<Entry, 'category'>) => entry.category === 'Investimentos'
+
+/** Expenses that use the month's budget: not debt payments, investments or later card installments. */
+export const budgetSpending = (entry: Entry) =>
+  entry.kind === 'expense' &&
+  entry.category !== 'Dívidas' &&
+  !ownMoney(entry) &&
+  !laterInstallment(entry.installment)
+
 export type LedgerTotals = { net: number; manualNet: number }
 
 /** Net of entries up to today; manualNet skips entries already reflected in a bank balance. */
@@ -89,6 +104,15 @@ export function ledgerTotals(entries: Entry[], today: string): LedgerTotals {
   return { net, manualNet }
 }
 
+/**
+ * The monthly debt reserve only binds a month when some card bill is due in it. Bank-linked cards
+ * know their open bill month; manual cards are assumed due every month.
+ */
+export function debtDueIn(cards: CreditCard[], month: string) {
+  const owing = cards.filter((card) => card.debt > 0)
+  return !owing.length || owing.some((card) => !card.bills?.length || card.bills[0].month <= month)
+}
+
 /** Entries only need to cover the month when totals carry the full history. */
 export function calculateSummary(
   entries: Entry[],
@@ -98,16 +122,20 @@ export function calculateSummary(
   today: string,
   bankBalance?: number,
   totals: LedgerTotals = ledgerTotals(entries, today),
+  debtDue = true,
 ): Summary {
   const current = entries.filter((entry) => entry.date.startsWith(month) && entry.date <= today)
   const income = current
-    .filter((entry) => entry.kind === 'income')
+    .filter((entry) => entry.kind === 'income' && !ownMoney(entry))
     .reduce((n, entry) => n + entry.amount, 0)
-  const spent = current
-    .filter((entry) => entry.kind === 'expense' && entry.category !== 'Dívidas')
-    .reduce((n, entry) => n + entry.amount, 0)
+  const spent = current.filter(budgetSpending).reduce((n, entry) => n + entry.amount, 0)
   const debtPaid = current
-    .filter((entry) => entry.kind === 'expense' && entry.category === 'Dívidas')
+    .filter(
+      (entry) =>
+        entry.kind === 'expense' &&
+        entry.category === 'Dívidas' &&
+        !laterInstallment(entry.installment),
+    )
     .reduce((n, entry) => n + entry.amount, 0)
   const balance =
     bankBalance === undefined
@@ -122,7 +150,8 @@ export function calculateSummary(
   const reserved = bills
     .filter((bill) => !bill.paid_entry_id && bill.due_date <= `${month}-${totalDays}`)
     .reduce((n, bill) => n + bill.amount, 0)
-  const available = balance - reserved - Math.max(0, settings.debt_budget - debtPaid)
+  const available =
+    balance - reserved - (debtDue ? Math.max(0, settings.debt_budget - debtPaid) : 0)
   const budgetRemaining = settings.budget > 0 ? settings.budget - spent : available
   const dailyAllowance = Math.max(
     0,
@@ -130,7 +159,7 @@ export function calculateSummary(
   )
   const categoryTotals = new Map<string, number>()
   current
-    .filter((entry) => entry.kind === 'expense' && entry.category !== 'Dívidas')
+    .filter(budgetSpending)
     .forEach((entry) =>
       categoryTotals.set(entry.category, (categoryTotals.get(entry.category) ?? 0) + entry.amount),
     )

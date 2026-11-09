@@ -7,9 +7,21 @@ export default defineConfig({
   optimizeDeps: { include: ['pdfjs-dist'] },
   clearScreen: false,
   server: {
-    port: 5173,
+    port: Number(process.env.QUITANDA_UI_PORT ?? 5173),
     strictPort: true,
-    watch: { ignored: ['**/test-results*/**', '**/.design-review/**', '**/test-artifacts/**'] },
-    proxy: { '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false } },
+    watch: {
+      ignored: [
+        '**/test-results*/**',
+        '**/.design-review/**',
+        '**/test-artifacts/**',
+        '**/.wrangler/**',
+      ],
+    },
+    proxy: {
+      '/api': {
+        target: `http://127.0.0.1:${process.env.QUITANDA_API_PORT ?? 8787}`,
+        changeOrigin: false,
+      },
+    },
   },
 })

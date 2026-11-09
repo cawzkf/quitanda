@@ -386,13 +386,15 @@ export function VisaoGeral() {
                 ))}
             </details>
           )}
-          <Button variant="ghost" onPress={() => setBillsOpen(true)} className="self-start mt-3">
-            Ver todas as contas →
-          </Button>
-          <Button variant="ghost" className="mt-auto self-start" onPress={() => setForm('income')}>
-            <Plus size={14} />
-            Registrar uma receita
-          </Button>
+          <div className="bills-actions">
+            <Button variant="ghost" className="mt-auto" onPress={() => setForm('income')}>
+              <Plus size={14} />
+              Registrar uma receita
+            </Button>
+            <Button variant="ghost" className="bills-all" onPress={() => setBillsOpen(true)}>
+              Ver todas as contas →
+            </Button>
+          </div>
         </Card>
         <Tips onBudget={() => setForm('budget')} />
         <section className="overview-spending">

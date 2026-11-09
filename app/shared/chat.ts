@@ -1,4 +1,5 @@
 import type { Snapshot } from './types'
+import { laterInstallment, ownMoney } from './finance.ts'
 
 const months = [
   'janeiro',
@@ -60,7 +61,9 @@ export function answerChat(content: string, data: Snapshot): string {
   const current = data.entries.filter(
     (entry) => entry.date.startsWith(data.month) && entry.date <= data.today,
   )
-  const spending = current.filter((entry) => entry.kind === 'expense')
+  const spending = current.filter(
+    (entry) => entry.kind === 'expense' && !laterInstallment(entry.installment) && !ownMoney(entry),
+  )
   const pending = data.bills
     .filter((bill) => !bill.paid_entry_id && bill.due_date.slice(0, 7) <= data.month)
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id))
@@ -112,6 +115,7 @@ export function answerChat(content: string, data: Snapshot): string {
     ['transporte|uber', 'Transporte'],
     ['restaurantes?|restaurante|comida', 'Restaurantes'],
     ['saude', 'Saúde'],
+    ['estetica|beleza|salao', 'Estética'],
     ['lazer', 'Lazer'],
     ['educacao', 'Educação'],
     ['assinaturas?', 'Assinaturas'],
