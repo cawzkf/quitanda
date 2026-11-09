@@ -14,6 +14,14 @@ import {
 } from '../../shared/importIdentity.ts'
 import type { Entry } from '../../shared/types'
 import { merchantKey } from '../../shared/merchant.ts'
+import {
+  audit,
+  deniedError,
+  errorDetail,
+  itemConsentExpiry,
+  itemProducts,
+  type AuditAction,
+} from './audit.ts'
 import { laterInstallment } from '../../shared/finance.ts'
 import { todayInManaus } from '../../shared/finance.ts'
 
@@ -23,6 +31,7 @@ export type Connection = {
   item_id: string
   status: string
   disconnected_at: string | null
+  connector_name?: string
 }
 let cached: { clientId: string; clientSecret: string; client: PluggyClient } | undefined
 export const demo = (env: Env) => env.QUITANDA_DEMO === 'true'
@@ -309,6 +318,40 @@ export async function payBillsFromBank(db: D1Database, ownerId: string) {
   return used.size
 }
 
+/**
+ * Discards what a connection brought in: its accounts, the linked cards and every imported entry.
+ * Manual records, bills and merchant category choices stay. Order respects the foreign keys.
+ */
+export async function purgeConnectionData(db: D1Database, connectionId: string, ownerId: string) {
+  const accounts = `SELECT id FROM bank_accounts WHERE connection_id=? AND owner_id=?`
+  const counted = await db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM entries WHERE bank_account_id IN (${accounts})) AS entries,(SELECT COUNT(*) FROM bank_accounts WHERE connection_id=? AND owner_id=?) AS accounts`,
+    )
+    .bind(connectionId, ownerId, connectionId, ownerId)
+    .first<{ entries: number; accounts: number }>()
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM card_payments WHERE entry_id IN (SELECT id FROM entries WHERE bank_account_id IN (${accounts}))`,
+      )
+      .bind(connectionId, ownerId),
+    db
+      .prepare(`DELETE FROM entries WHERE bank_account_id IN (${accounts})`)
+      .bind(connectionId, ownerId),
+    db
+      .prepare(`DELETE FROM cards WHERE bank_account_id IN (${accounts})`)
+      .bind(connectionId, ownerId),
+    db
+      .prepare('DELETE FROM bank_accounts WHERE connection_id=? AND owner_id=?')
+      .bind(connectionId, ownerId),
+    db
+      .prepare('UPDATE bank_connections SET data_purged_at=? WHERE id=? AND owner_id=?')
+      .bind(new Date().toISOString(), connectionId, ownerId),
+  ])
+  return { entries: counted?.entries ?? 0, accounts: counted?.accounts ?? 0 }
+}
+
 /** Fetch every page before changing balances. A lease fences simultaneous sync/revoke requests. */
 export async function syncConnection(
   env: Env,
@@ -325,15 +368,49 @@ export async function syncConnection(
     .run()
   if (!acquired.meta.changes)
     throw new HttpError(409, 'Esta conexão já está sendo atualizada. Aguarde um instante.')
+  let scope: string[] = []
+  const trail = (action: AuditAction, result: 'ok' | 'error' | 'denied', detail: string) =>
+    audit(db, {
+      ownerId: connection.owner_id,
+      connectionId: connection.id,
+      institution: connection.connector_name,
+      action,
+      scope,
+      result,
+      detail,
+    })
   try {
     const item = await client.getItem(connection.item_id)
     checkItem(item, connection.owner_id, env)
+    scope = itemProducts(item)
+    const expires = itemConsentExpiry(item)
+    await db
+      .prepare(
+        'UPDATE bank_connections SET consent_granted_at=COALESCE(consent_granted_at,?),consent_expires_at=?,products=? WHERE id=? AND lock_token=?',
+      )
+      .bind(
+        typeof item.createdAt === 'string' ? item.createdAt : null,
+        expires,
+        JSON.stringify(scope),
+        connection.id,
+        lock,
+      )
+      .run()
+    if (expires && Date.parse(expires) <= Date.now()) {
+      await db
+        .prepare("UPDATE bank_connections SET status='EXPIRED' WHERE id=? AND lock_token=?")
+        .bind(connection.id, lock)
+        .run()
+      await trail('expire', 'ok', 'Consentimento vencido; nenhum dado foi consultado.')
+      return { imported: 0, updated: 0, status: 'EXPIRED' }
+    }
     if (item.status !== 'UPDATED' || item.executionStatus !== 'SUCCESS') {
       const status = item.status === 'UPDATED' ? 'ERROR' : item.status
       await db
         .prepare('UPDATE bank_connections SET status=? WHERE id=? AND lock_token=?')
         .bind(status, connection.id, lock)
         .run()
+      await trail('sync', 'error', `Banco indisponível no momento (${status}).`)
       return { imported: 0, updated: 0, status }
     }
     const accounts = await client.getAccounts(item.id)
@@ -621,7 +698,19 @@ export async function syncConnection(
     if (!results.at(-1)?.meta.changes)
       throw new HttpError(409, 'A conexão mudou durante a atualização. Tente novamente.')
     const paidBills = await payBillsFromBank(db, connection.owner_id)
+    await trail(
+      'sync',
+      'ok',
+      `${accounts.length} conta(s); ${imported} lançamento(s) novo(s), ${updated} atualizado(s).`,
+    )
     return { imported, updated, paidBills, status: item.status }
+  } catch (error) {
+    await trail(
+      deniedError(error) ? 'denied' : 'sync',
+      deniedError(error) ? 'denied' : 'error',
+      errorDetail(error),
+    ).catch(() => undefined)
+    throw error
   } finally {
     await db
       .prepare(

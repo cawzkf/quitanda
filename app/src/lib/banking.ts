@@ -9,6 +9,10 @@ export type BankConnection = {
   connector_name: string
   status: string
   last_synced_at: string | null
+  created_at?: string
+  consent_granted_at?: string | null
+  consent_expires_at?: string | null
+  products?: string[]
   accounts: {
     id: string
     name: string
@@ -40,6 +44,7 @@ export const bankStatusLabel = (status: string) => {
     ERROR: 'Não foi possível sincronizar',
     CONNECTION_ERROR: 'Não foi possível sincronizar',
     INVALID_CREDENTIALS: 'Reconecte seu banco',
+    EXPIRED: 'Consentimento vencido',
   }
   return labels[status] ?? 'Confira sua conexão'
 }
@@ -52,6 +57,49 @@ export const bankNeedsAuthorization = (status: string) =>
     'INVALID_CREDENTIALS',
     'USER_AUTHORIZATION_PENDING',
   ].includes(status)
+
+export type AuditEvent = {
+  id: string
+  connection_id: string | null
+  institution: string
+  action: 'connect' | 'sync' | 'revoke' | 'expire' | 'purge' | 'denied'
+  scope: string[]
+  result: 'ok' | 'error' | 'denied'
+  detail: string
+  created_at: string
+}
+
+export const auditActionLabel: Record<AuditEvent['action'], string> = {
+  connect: 'Consentimento concedido',
+  sync: 'Consulta ao banco',
+  revoke: 'Consentimento revogado',
+  expire: 'Consentimento vencido',
+  purge: 'Dados apagados',
+  denied: 'Acesso negado',
+}
+
+const productLabels: Record<string, string> = {
+  ACCOUNTS: 'Contas e saldos',
+  CREDIT_CARDS: 'Cartões de crédito',
+  TRANSACTIONS: 'Transações',
+  INVESTMENTS: 'Investimentos',
+  INVESTMENTS_TRANSACTIONS: 'Movimentos de investimentos',
+  LOANS: 'Empréstimos',
+  IDENTITY: 'Dados cadastrais',
+  PAYMENT_DATA: 'Dados de pagamento',
+}
+export const productLabel = (product: string) => productLabels[product] ?? product
+
+export const shortDate = (value?: string | null) =>
+  value && Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleDateString('pt-BR', { dateStyle: 'short' })
+    : null
+
+/** Days until the consent expires; negative when it already has. */
+export const consentDaysLeft = (value?: string | null) =>
+  value && Number.isFinite(Date.parse(value))
+    ? Math.ceil((Date.parse(value) - Date.now()) / 86_400_000)
+    : null
 
 export const bankIsSyncing = (status: string) => ['CREATED', 'UPDATING'].includes(status)
 

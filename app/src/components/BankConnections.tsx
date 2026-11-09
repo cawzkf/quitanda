@@ -1,20 +1,69 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Building2, RefreshCw } from 'lucide-react'
+import { Building2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { api } from '../lib/api'
 import {
   bankIsSyncing,
   bankLastSync,
   bankNeedsAuthorization,
   bankStatusLabel,
+  consentDaysLeft,
+  productLabel,
+  shortDate,
   type BankConnection,
   type BankingStatus,
 } from '../lib/banking'
+import { AuditLog } from './AuditLog'
 import { useApp } from '../state/useApp'
 import { BankConnectModal } from './BankConnectModal'
 import { Button } from './ui/Button'
 import { Modal } from './ui/Modal'
 import './banking.css'
+
+/** Consent panel row: when it was granted, until when it is valid and which data it covers. */
+function ConsentDetails({ connection }: { connection: BankConnection }) {
+  const granted = shortDate(connection.consent_granted_at ?? connection.created_at)
+  const expires = shortDate(connection.consent_expires_at)
+  const days = consentDaysLeft(connection.consent_expires_at)
+  const expired = connection.status === 'EXPIRED' || (days !== null && days <= 0)
+  return (
+    <div
+      className="bank-consent"
+      data-state={expired ? 'expired' : days !== null && days <= 30 ? 'soon' : 'ok'}
+    >
+      <dl>
+        <div>
+          <dt>Autorizado em</dt>
+          <dd>{granted ?? 'Não informado'}</dd>
+        </div>
+        <div>
+          <dt>Válido até</dt>
+          <dd>
+            {expires ?? 'Não informado pelo banco'}
+            {days !== null && (
+              <small>
+                {expired ? ' · vencido' : days <= 30 ? ` · vence em ${days} dia(s)` : ''}
+              </small>
+            )}
+          </dd>
+        </div>
+      </dl>
+      {!!connection.products?.length && (
+        <ul className="bank-scope" aria-label="Dados autorizados">
+          {connection.products.map((product) => (
+            <li key={product}>{productLabel(product)}</li>
+          ))}
+        </ul>
+      )}
+      {expired && (
+        <p className="bank-detail-copy">
+          O consentimento venceu e a Quitanda parou de consultar o banco. Reconecte para renovar ou
+          desconecte, com a opção de apagar os dados desta conexão.
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function BankConnections({ onImport }: { onImport: () => void }) {
   const { data, reload, notify } = useApp()
@@ -27,6 +76,8 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
     params.get('conectar') === '1' ? true : null,
   )
   const [remove, setRemove] = useState<BankConnection | null>(null)
+  const [purge, setPurge] = useState(false)
+  const [auditOpen, setAuditOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const pollingSince = useRef(0)
   const alive = useRef(true)
@@ -217,6 +268,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
               {bankStatusLabel(connection.status)}
             </span>
           </div>
+          <ConsentDetails connection={connection} />
           {!!connection.accounts.length && (
             <ul className="bank-accounts">
               {connection.accounts.map((account) => (
@@ -258,7 +310,14 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
             >
               Reconectar
             </Button>
-            <Button variant="ghost" isDisabled={!!busy} onPress={() => setRemove(connection)}>
+            <Button
+              variant="ghost"
+              isDisabled={!!busy}
+              onPress={() => {
+                setPurge(false)
+                setRemove(connection)
+              }}
+            >
               Desconectar
             </Button>
           </div>
@@ -284,7 +343,12 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
         <Button variant="ghost" onPress={onImport}>
           Importar extrato
         </Button>
+        <Button variant="ghost" onPress={() => setAuditOpen(true)}>
+          <ShieldCheck size={15} aria-hidden="true" />
+          Histórico de acessos
+        </Button>
       </div>
+      {auditOpen && <AuditLog onClose={() => setAuditOpen(false)} />}
       {connect &&
         status &&
         (status.configured ? (
@@ -334,13 +398,29 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
         >
           <div className="bank-connect-intro">
             <p>
-              A Quitanda deixará de receber atualizações desta conexão. Os dados e lançamentos já
-              importados serão mantidos no histórico.
+              O consentimento será revogado e a Quitanda deixará de receber atualizações desta
+              conexão.
             </p>
-            <p className="bank-detail-copy">
-              O último saldo importado será mantido e deixará de atualizar. Revise a base do saldo
-              em Ajustes para continuar com registros manuais.
-            </p>
+            <label className="bank-purge-option">
+              <input
+                type="checkbox"
+                checked={purge}
+                onChange={(event) => setPurge(event.target.checked)}
+              />
+              <span>
+                <strong>Apagar também os dados que vieram desta conexão</strong>
+                <small>
+                  Remove contas, cartão e lançamentos importados do banco. Registros manuais e
+                  contas a pagar continuam. Não dá para desfazer.
+                </small>
+              </span>
+            </label>
+            {!purge && (
+              <p className="bank-detail-copy">
+                Sem apagar, os lançamentos ficam no histórico e o último saldo importado deixa de
+                atualizar.
+              </p>
+            )}
             <p className="bank-detail-copy">
               Você também pode conferir os consentimentos no app do seu banco.
             </p>
@@ -360,11 +440,18 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
                   setBusy(remove.id)
                   setError('')
                   try {
-                    await api(`/banking/connections/${remove.id}`, 'DELETE')
+                    await api(
+                      `/banking/connections/${remove.id}${purge ? '?purge=1' : ''}`,
+                      'DELETE',
+                    )
                     await load()
                     await reload()
                     setRemove(null)
-                    notify('Banco desconectado. Histórico preservado.')
+                    notify(
+                      purge
+                        ? 'Banco desconectado e dados da conexão apagados.'
+                        : 'Banco desconectado. Histórico preservado.',
+                    )
                   } catch (error) {
                     setError((error as Error).message)
                   } finally {
@@ -372,7 +459,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
                   }
                 }}
               >
-                {busy ? 'Desconectando…' : 'Desconectar banco'}
+                {busy ? 'Desconectando…' : purge ? 'Desconectar e apagar' : 'Desconectar banco'}
               </Button>
             </div>
           </div>

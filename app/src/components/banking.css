@@ -144,6 +144,104 @@
   margin-top: 0;
   flex-wrap: wrap;
 }
+.bank-consent {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+}
+.bank-consent[data-state='soon'] {
+  background: var(--brand-orange-soft);
+}
+.bank-consent[data-state='expired'] {
+  background: var(--status-danger-soft);
+}
+.bank-consent dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+}
+.bank-consent dt {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.bank-consent dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bank-consent dd small {
+  font-weight: 400;
+}
+.bank-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bank-scope li {
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-card);
+  font-size: 11px;
+}
+.bank-purge-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.bank-purge-option input {
+  margin-top: 3px;
+}
+.bank-purge-option span {
+  display: grid;
+  gap: 2px;
+}
+.bank-purge-option small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.audit-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow: auto;
+}
+.audit-list li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 0 9px 12px;
+  border-left: 3px solid var(--brand-green);
+  border-bottom: 1px solid var(--border-default);
+}
+.audit-list li[data-result='error'] {
+  border-left-color: var(--brand-orange);
+}
+.audit-list li[data-result='denied'] {
+  border-left-color: var(--status-danger);
+}
+.audit-list li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.audit-list time,
+.audit-list small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
 @media (max-width: 480px) {
   .bank-connection-heading .settings-status {
     max-width: 100%;

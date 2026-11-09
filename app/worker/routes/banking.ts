@@ -11,12 +11,14 @@ import {
   ownedConnection,
   pollConnections,
   provider,
+  purgeConnectionData,
   sandbox,
   syncConnection,
 } from '../banking/service'
+import { audit, errorDetail, itemProducts } from '../banking/audit'
 
 export async function bankingRoutes(context: AuthorizedContext): Promise<Response | undefined> {
-  const { db, env, path, method, user, request } = context
+  const { db, env, path, method, user, request, url } = context
   if (!path.startsWith('/api/banking/')) return
   try {
     if (path === '/api/banking/status' && method === 'GET')
@@ -25,11 +27,11 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       const connections = (
         await db
           .prepare(
-            'SELECT id,connector_name,status,last_synced_at FROM bank_connections WHERE owner_id=? AND disconnected_at IS NULL ORDER BY created_at',
+            'SELECT id,connector_name,status,last_synced_at,created_at,consent_granted_at,consent_expires_at,products FROM bank_connections WHERE owner_id=? AND disconnected_at IS NULL ORDER BY created_at',
           )
           .bind(user.id)
-          .all<{ id: string }>()
-      ).results
+          .all<{ id: string; products: string }>()
+      ).results.map((row) => ({ ...row, products: JSON.parse(row.products) as string[] }))
       const accounts = (
         await db
           .prepare(
@@ -42,6 +44,20 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
         connections: connections.map((row) => ({
           ...row,
           accounts: accounts.filter((account) => account.connection_id === row.id),
+        })),
+      })
+    }
+    if (path === '/api/banking/audit' && method === 'GET') {
+      const events = await db
+        .prepare(
+          'SELECT id,connection_id,institution,action,scope,result,detail,created_at FROM audit_events WHERE owner_id=? ORDER BY created_at DESC LIMIT 200',
+        )
+        .bind(user.id)
+        .all<{ scope: string }>()
+      return json({
+        events: events.results.map((row) => ({
+          ...row,
+          scope: JSON.parse(row.scope) as string[],
         })),
       })
     }
@@ -73,7 +89,19 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
       if (!/^[a-zA-Z0-9_-]+$/.test(itemId)) throw new HttpError(400, 'Conexão inválida.')
       await rateLimit(db, `bank-claim:${user.id}`, 10, 60)
       const item = await provider(env).getItem(itemId)
-      checkItem(item, user.id, env)
+      try {
+        checkItem(item, user.id, env)
+      } catch (error) {
+        await audit(db, {
+          ownerId: user.id,
+          institution: item.connector?.name,
+          action: 'denied',
+          scope: itemProducts(item),
+          result: 'denied',
+          detail: errorDetail(error),
+        })
+        throw error
+      }
       const existing = await db
         .prepare('SELECT id,owner_id,disconnected_at FROM bank_connections WHERE item_id=?')
         .bind(itemId)
@@ -89,11 +117,29 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
         .bind(connectionId, user.id, itemId, item.connector.name.slice(0, 160), item.status)
         .run()
       const connection = await ownedConnection(db, connectionId, user.id)
+      if (!existing)
+        await audit(db, {
+          ownerId: user.id,
+          connectionId,
+          institution: item.connector.name,
+          action: 'connect',
+          scope: itemProducts(item),
+          result: 'ok',
+          detail: 'Consentimento concedido no banco e conexão vinculada.',
+        })
       return json({ id: connection.id, ...(await syncConnection(env, connection)) }, 201)
     }
     const match = path.match(/^\/api\/banking\/connections\/([^/]+)(\/sync)?$/)
     if (match) {
-      const connection = await ownedConnection(db, match[1], user.id)
+      const connection = await ownedConnection(db, match[1], user.id).catch(async (error) => {
+        await audit(db, {
+          ownerId: user.id,
+          action: 'denied',
+          result: 'denied',
+          detail: 'Tentativa de acessar uma conexão inexistente ou de outra pessoa.',
+        })
+        throw error
+      })
       if (method === 'POST' && match[2]) {
         await rateLimit(db, `bank-sync:${user.id}`, 6, 60)
         return json(await syncConnection(env, connection))
@@ -121,6 +167,27 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
             )
             .bind(new Date().toISOString(), connection.id, lock)
             .run()
+          const event = {
+            ownerId: user.id,
+            connectionId: connection.id,
+            institution: connection.connector_name,
+          }
+          await audit(db, {
+            ...event,
+            action: 'revoke',
+            result: 'ok',
+            detail: 'Consentimento revogado no provedor.',
+          })
+          if (url.searchParams.get('purge') === '1') {
+            const purged = await purgeConnectionData(db, connection.id, user.id)
+            await audit(db, {
+              ...event,
+              action: 'purge',
+              result: 'ok',
+              detail: `${purged.accounts} conta(s) e ${purged.entries} lançamento(s) apagados.`,
+            })
+            return json({ ok: true, purged })
+          }
           return json({ ok: true })
         } finally {
           await db

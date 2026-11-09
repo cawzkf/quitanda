@@ -668,6 +668,88 @@ test('sincronização: débito do banco com o valor da conta a pagar marca a con
   )
 })
 
+test('consentimento: validade e escopo gravados, vencido não consulta, apagar dados e auditoria imutável', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const { purgeConnectionData } = await import('../worker/banking/service.ts')
+  sqlite.exec(
+    "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES ('c-conn','alice','c-item','Banco Teste','UPDATED')",
+  )
+  const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
+  const date = todayInManaus()
+  let expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString()
+  let accountsRead = 0
+  const client = {
+    getItem: async () => ({
+      id: 'c-item',
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      createdAt: '2026-11-09T03:16:13.416Z',
+      consentExpiresAt: expiresAt,
+      products: ['ACCOUNTS', 'TRANSACTIONS'],
+      connector: { id: 1, name: 'Banco Teste', isOpenFinance: true, isSandbox: true },
+    }),
+    getAccounts: async () => {
+      accountsRead++
+      return [
+        {
+          id: 'c-acc',
+          itemId: 'c-item',
+          name: 'Conta',
+          type: 'BANK',
+          currencyCode: 'BRL',
+          balance: 10,
+        },
+      ]
+    },
+    getTransactions: async () => [
+      {
+        id: 'tx',
+        providerId: 'tx',
+        accountId: 'c-acc',
+        description: 'Mercado',
+        amount: -10,
+        date,
+        currencyCode: 'BRL',
+        type: 'DEBIT',
+        status: 'POSTED',
+      },
+    ],
+  }
+
+  // Act
+  await syncConnection(env, await ownedConnection(db, 'c-conn', 'alice'), client)
+  const consent = {
+    ...sqlite
+      .prepare('SELECT consent_granted_at,consent_expires_at,products FROM bank_connections')
+      .get(),
+  }
+  expiresAt = new Date(Date.now() - 86_400_000).toISOString()
+  const expired = await syncConnection(env, await ownedConnection(db, 'c-conn', 'alice'), client)
+  const purged = await purgeConnectionData(db, 'c-conn', 'alice')
+  const actions = sqlite
+    .prepare('SELECT action,result FROM audit_events ORDER BY created_at,rowid')
+    .all()
+    .map((row) => `${row.action}:${row.result}`)
+
+  // Assert
+  assert.deepEqual(consent, {
+    consent_granted_at: '2026-11-09T03:16:13.416Z',
+    consent_expires_at: consent.consent_expires_at,
+    products: '["ACCOUNTS","TRANSACTIONS"]',
+  })
+  assert.equal(expired.status, 'EXPIRED')
+  assert.equal(accountsRead, 1)
+  assert.deepEqual(purged, { entries: 1, accounts: 1 })
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM entries').get()?.n, 0)
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM bank_accounts').get()?.n, 0)
+  assert.deepEqual(actions, ['sync:ok', 'expire:ok'])
+  assert.throws(() => sqlite.exec("UPDATE audit_events SET result='error'"), /append-only/)
+  assert.throws(() => sqlite.exec('DELETE FROM audit_events'), /append-only/)
+})
+
 test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {
   // Arrange
   const { merchantKey } = await import('../shared/merchant.ts')
