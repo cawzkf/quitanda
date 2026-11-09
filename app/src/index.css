@@ -1052,6 +1052,13 @@ summary:focus-visible {
   box-shadow: none;
   padding-left: 0;
 }
+.search-input input:focus-visible {
+  outline: none;
+}
+.search-input:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
 .table-scroll {
   position: relative;
   width: 100%;
