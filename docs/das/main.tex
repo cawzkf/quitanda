@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.4}
+\versao{Versão 1.5}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -83,7 +83,7 @@ Excluir a conta & Com senha e confirmação digitada, revoga as conexões bancá
 \end{table}
 
 \begin{destaque}{Dados reais com consentimento e instância de demonstração}
-A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. Em produção, o servidor aceita apenas conectores de Open Finance regulado; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://quitanda.2-31-209-244.sslip.io}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
+A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. O Quitanda não mantém lista própria de instituições: em produção, conecta qualquer instituição de Open Finance regulado disponível no agregador e habilitada no contrato, com várias conexões por pessoa. Hoje, só instituições de teste estão habilitadas; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://quitanda.2-31-209-244.sslip.io}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
 \end{destaque}
 
 \subsection{Relação com o MVP Prisma}
@@ -132,6 +132,66 @@ Assinatura anual & Mesmo acesso da mensal, com desconto em relação a doze mens
 \textbf{Preço.} Os valores ainda serão definidos. Os fatores de custo que orientam o preço são o custo por conexão no agregador Open Finance em produção, a infraestrutura e o suporte.
 
 \textbf{Arquitetura da cobrança.} A cobrança ainda não está implementada e entra no roteiro (Seção~\ref{sec:proximos}). A cobrança recorrente será delegada a um gateway de pagamento externo. O Quitanda guardará apenas a situação da assinatura e o plano, nunca dados de cartão de pagamento, o que reduz o escopo de segurança e de LGPD da aplicação. A conexão bancária passa a ser liberada conforme o plano (RF15).
+
+% ===========================================================================
+\section{Posicionamento}
+
+Já existem soluções maduras de controle financeiro no Brasil com conexão por Open Finance. Mobills e Organizze automatizam lançamentos por Open Finance. O Minhas Economias tem versão gratuita manual e Open Finance no plano pago, modelo semelhante ao do Quitanda. O iDinheiro permite conectar até três contas bancárias, e o Spendee oferece carteiras compartilhadas para casal ou família. No exterior, YNAB e Monarch atuam em orçamento, e o Honeydue é voltado a casais. Soluções como GuiaBolso e Olivia foram adquiridas e deixaram de operar como produtos independentes, o que indica dificuldade de monetização no segmento.
+
+A comparação se baseia no que esses produtos e as páginas consultadas divulgam publicamente, sem avaliação de uso interno de cada um.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}R{4.4cm}Y@{}}
+\toprule
+\cab{Diferencial} & \cab{Como o Quitanda atende} \\
+\midrule
+Casal com separação real & Minha banca privada e Nossa banca compartilhada, sem conta conjunta; conexões bancárias continuam pessoais. \\
+Foco em sair da dívida & Plano de quitação por maiores taxas ou menores dívidas, reserva mensal para dívidas e projeção de saldo. \\
+Cartão sem contagem dupla & Fatura aberta, faturas futuras pelas parcelas restantes e parcelas a partir da segunda fora do orçamento do mês. \\
+Desejos & Mostra se uma compra cabe no limite do cartão e na projeção dos próximos meses. \\
+Transparência do consentimento & Confirmação na Quitanda antes de ativar, painel com validade e escopo, e trilha de auditoria imutável. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A diferença em relação aos concorrentes é de estágio: eles já operam em produção, com base de usuários e suporte consolidados, e oferecem aplicativos nativos para celular. O Quitanda é uma aplicação web, ainda em demonstração, aguardando o contrato de produção com o agregador.
+
+\subsection{Instituições alcançáveis}
+
+O catálogo do agregador lista 126 instituições com Open Finance para pessoa física. A disponibilidade efetiva depende do contrato de produção e da habilitação no agregador; hoje, na demonstração, só bancos de teste estão habilitados. A tabela mostra as principais instituições e os produtos de dados que a documentação de cobertura do agregador indica para cada uma.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Ycccc@{}}
+\toprule
+\cab{Instituição} & \cab{Contas e saldos} & \cab{Transações} & \cab{Cartão de crédito} & \cab{Investimentos} \\
+\midrule
+Nubank & sim & sim & sim & sim \\
+Itaú & sim & sim & sim & sim \\
+Bradesco & sim & sim & sim & sim \\
+Banco do Brasil & sim & sim & sim & sim \\
+Caixa Econômica Federal & sim & sim & sim & sim \\
+Santander & sim & sim & sim & sim \\
+Inter & sim & sim & sim & sim \\
+C6 Bank & sim & sim & sim & sim \\
+BTG Pactual & sim & sim & sim & sim \\
+Mercado Pago & sim & sim & sim & sim \\
+PicPay & sim & sim & sim & sim \\
+PagBank & sim & sim & sim & sim \\
+Neon & sim & sim & sim & sim \\
+XP Banking & sim & sim & sim & sim \\
+Safra & sim & sim & sim & sim \\
+Sicoob & sim & sim & sim & sim \\
+Sicredi & sim & sim & sim & sim \\
+Banrisul & sim & sim & sim & sim \\
+Banco PAN & sim & sim & sim & sim \\
+Banco BRB & sim & sim & sim & sim \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Além dessas, o catálogo inclui instituições de menor porte, cartões de varejo e contas digitais; a lista completa e atualizada está na fonte.
 
 % ===========================================================================
 \section{Pesquisa técnica}
@@ -558,8 +618,8 @@ A suíte automatizada tem 63 testes: 62 aprovados, nenhuma falha e 1 opcional, q
 \toprule
 \cab{ID} & \cab{Risco} & \cab{Exposição} & \cab{Mitigação} \\
 \midrule
-R01 & Acesso a bancos reais depende de contrato comercial com o agregador & Média & Demonstração em Sandbox; o servidor já restringe produção a Open Finance regulado. \\
-R02 & Janela de 120 dias, até 12 contas e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
+R01 & Acesso a bancos reais depende do contrato de produção com o agregador; hoje só instituições de teste estão habilitadas & Média & Demonstração em Sandbox; o servidor já está preparado para Open Finance regulado. \\
+R02 & Janela de 120 dias, até 12 contas por conexão e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
 R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
 R04 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
 \bottomrule
@@ -728,6 +788,11 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
   \item BRASIL. \emph{Resolução Conjunta n\textsuperscript{o} 1, de 4 de maio de 2020.} Dispõe sobre a implementação do Sistema Financeiro Aberto (Open Finance). CMN e Banco Central do Brasil.
   \item BRASIL. \emph{Lei n\textsuperscript{o} 13.709, de 14 de agosto de 2018.} Lei Geral de Proteção de Dados Pessoais.
   \item BRASIL. \emph{Lei n\textsuperscript{o} 9.609, de 19 de fevereiro de 1998.} Dispõe sobre a proteção da propriedade intelectual de programa de computador (Lei do Software).
+  \item PLUGGY. \emph{Open Finance institutions coverage.} \url{https://docs.pluggy.ai/docs/open-finance-institutions-coverage}. Consultado em 09/11/2026.
+  \item MOBILLS. \emph{Apps de controle financeiro.} \url{https://www.mobills.com.br/blog/apps-de-controle-financeiro/}. Consultado em 09/11/2026.
+  \item IDINHEIRO. \emph{App de controle financeiro pessoal grátis.} \url{https://www.idinheiro.com.br/financaspessoais/app-controle-financeiro-pessoal-gratis/}. Consultado em 09/11/2026.
+  \item SERASA. \emph{Opções de aplicativo para controle financeiro.} \url{https://www.serasa.com.br/score/blog/opcoes-de-aplicativo-para-controle-financeiro/}. Consultado em 09/11/2026.
+  \item CARVALHO, T. \emph{E os aplicativos de finanças que...} \url{https://tiagocarvalhos.substack.com/p/e-os-aplicativos-de-financas-que}. Consultado em 09/11/2026.
   \item PLUGGY. \emph{Documentação da API}: autenticação, Connect, itens, contas, transações por cursor e webhooks. \url{https://docs.pluggy.ai}.
   \item W3C. \emph{Web Authentication: An API for accessing Public Key Credentials.}
   \item OWASP. \emph{Password Storage Cheat Sheet}, perfil scrypt.

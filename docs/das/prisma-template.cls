@@ -50,6 +50,7 @@
 \RequirePackage{fancyhdr}
 \RequirePackage[font=sf,labelfont={bf,color=marrom},labelsep=colon,justification=centering,skip=6pt]{caption}
 \RequirePackage[hidelinks]{hyperref}
+\RequirePackage{xurl}
 
 \setlist{itemsep=0.25em,topsep=0.3em}
 \renewcommand{\arraystretch}{1.12}
