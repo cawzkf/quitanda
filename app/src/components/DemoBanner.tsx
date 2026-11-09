@@ -10,8 +10,9 @@ export function DemoBanner() {
       <FlaskConical size={15} />
       <strong>Modo demonstração</strong>
       <span>
-        Dados fictícios. Para conectar, use o Pluggy Bank: usuário <code>user-ok</code>, senha{' '}
-        <code>password-ok</code>.
+        Crie uma conta qualquer. Em Conectar banco, escolha o Pluggy Bank e entre com{' '}
+        <code>user-ok</code> e <code>password-ok</code> (login do banco de teste, não da
+        Quitanda).
       </span>
     </div>
   )
