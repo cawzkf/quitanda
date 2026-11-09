@@ -15,7 +15,8 @@ export function cents(value: string): number {
   if (!Number.isSafeInteger(result)) throw new Error('Valor muito alto.')
   return result
 }
-export const inputMoney = (value: number) => (value / 100).toFixed(2).replace('.', ',')
+export const inputMoney = (value: number) =>
+  (value / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const monthLabel = (month: string) =>
   new Date(`${month}-01T12:00:00Z`).toLocaleDateString('pt-BR', {
     month: 'long',
