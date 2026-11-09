@@ -45,9 +45,7 @@ export function SpendingLimits({ onEdit }: { onEdit: () => void }) {
             <div className="spending-limit-heading">
               <CategoryIcon category={category} />
               <strong>{categoryLabel(category)}</strong>
-              {remaining === null ? (
-                <button onClick={onEdit}>Definir limite</button>
-              ) : (
+              {remaining !== null && (
                 <span className="spending-limit-status">
                   {remaining < 0 ? 'Passou ' : 'Faltam '}
                   {money(Math.abs(remaining))}
