@@ -1052,6 +1052,11 @@ summary:focus-visible {
   box-shadow: none;
   padding-left: 0;
 }
+:is(input[inputmode='decimal'], input[inputmode='numeric']):is([value='0,00'], [value='0']):not(
+    .edited
+  ) {
+  color: var(--text-secondary);
+}
 .search-input input:focus-visible {
   outline: none;
 }

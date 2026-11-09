@@ -15,6 +15,19 @@ import './prototype-mobile.css'
 import './prototype-entry.css'
 
 applyTheme(readTheme())
+/** Numeric fields select their content on focus, so typing replaces the default value, shown in gray until edited. */
+document.addEventListener('focusin', (event) => {
+  const input = event.target
+  if (input instanceof HTMLInputElement && /^(decimal|numeric)$/.test(input.inputMode))
+    setTimeout(() => {
+      if (document.activeElement === input) input.select()
+    })
+})
+
+document.addEventListener('input', (event) => {
+  if (event.target instanceof HTMLInputElement) event.target.classList.add('edited')
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BancaProvider>
