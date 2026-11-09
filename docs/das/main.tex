@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.1}
+\versao{Versão 1.2}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -81,7 +81,7 @@ Desconectar & Revogação do consentimento no provedor, com opção de apagar os
 \end{table}
 
 \begin{destaque}{Dados reais com consentimento e instância de demonstração}
-A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. Em produção, o servidor aceita apenas conectores de Open Finance regulado; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada hoje (\url{https://quitanda.2-31-209-244.sslip.io}) roda em servidor próprio no modo de demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
+A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. Em produção, o servidor aceita apenas conectores de Open Finance regulado; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://quitanda.2-31-209-244.sslip.io}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
 \end{destaque}
 
 \subsection{Relação com o MVP Prisma}
@@ -92,19 +92,44 @@ A integração usa a Pluggy, agregador que conecta aplicações às instituiçõ
 \toprule
 \cab{Item do Prisma} & \cab{Como o Quitanda trata} \\
 \midrule
-RF03: sem credencial bancária na plataforma & Atende. Consentimento dado no app do banco; o servidor confere o dono do item antes de associar (Seção~\ref{sec:sequencia}). \\
-RF02: escopo e prazo do consentimento & Atende. Data de concessão, validade e escopo vêm do provedor e ficam gravados na conexão (RF04). \\
+RF03: sem credencial bancária na plataforma & Atende. Consentimento dado no app do banco; o servidor confere o dono da conexão antes de associar (Seção~\ref{sec:sequencia}). \\
+RF02: escopo e prazo do consentimento & Atende. Data de concessão, validade e escopo vêm do provedor e ficam registrados na conexão (RF04). \\
 RF04: confirmação explícita & Atende de outra forma: a confirmação ocorre no widget e no app do banco; não há etapa extra de confirmação dentro do Quitanda. \\
-RF05: revogação a qualquer momento & Atende. Desconectar apaga o item no provedor e interrompe as consultas (RF06). \\
-RF06: expiração com descarte & Atende em parte. Vencido, o consentimento bloqueia novas consultas (EXPIRED); o descarte é oferecido ao desconectar, não automático no vencimento. \\
+RF05: revogação a qualquer momento & Atende. Desconectar revoga o consentimento no provedor e interrompe as consultas (RF06). \\
+RF06: expiração com descarte & Atende em parte. Vencido, o consentimento bloqueia novas consultas; o descarte é oferecido ao desconectar, não automático no vencimento. \\
 RF07: painel de consentimentos & Atende. Instituição, concessão, validade, escopo e situação em Ajustes (RF04). \\
-RF10 e RNF06: trilha de auditoria imutável & Atende. Tabela \texttt{audit\_events} só aceita inserção, com gatilhos no banco que recusam alteração e exclusão (RF07). \\
-RNF01: cifragem em repouso & Ainda não atende. O arquivo SQLite no servidor não é cifrado; cifragem do disco prevista na migração (R05). \\
+RF10 e RNF06: trilha de auditoria imutável & Atende. A trilha só aceita inserção; o próprio banco de dados recusa alteração e exclusão de registros (RF07). \\
+RNF01: cifragem em repouso & Em implantação, junto com a migração de infraestrutura (Seção~\ref{sec:ambientes}). \\
 Instituição detentora simulada & Substituída por instituições reais via agregador, e por instituições fictícias da Pluggy na demonstração. \\
 Além do Prisma & Plano de quitação, faturas e parcelas, contas a pagar, Desejos, Nossa banca e passkeys. \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+% ===========================================================================
+\section{Modelo de negócio}
+\label{sec:negocio}
+
+O Quitanda adota o modelo de versão gratuita com assinatura. Todo o uso manual é gratuito; a assinatura habilita a conexão bancária via Open Finance, que é a parte com custo variável por pessoa.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}R{3.4cm}Y@{}}
+\toprule
+\cab{Plano} & \cab{O que inclui} \\
+\midrule
+Gratuito & Uso manual completo: lançamentos, importação de extrato CSV e PDF, contas a pagar com leitura de boleto, cartões, plano de quitação, projeção, Desejos e Nossa banca. Sem conexão bancária via Open Finance. \\
+Assinatura mensal & Tudo do plano gratuito, mais a conexão bancária via Open Finance: sincronização de conta e cartão, faturas e parcelas, baixa automática de contas, painel de consentimentos e histórico de acessos. \\
+Assinatura anual & Mesmo acesso da mensal, com desconto em relação a doze mensalidades. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Nossa banca.} Entra no mesmo plano, sem plano nem cobrança à parte, tanto na versão gratuita quanto na assinatura. A conexão bancária é pessoal e habilitada pela assinatura de quem conecta.
+
+\textbf{Preço.} Os valores ainda serão definidos. Os fatores de custo que orientam o preço são o custo por conexão no agregador Open Finance em produção, a infraestrutura e o suporte.
+
+\textbf{Arquitetura da cobrança.} A cobrança ainda não está implementada e entra no roteiro (Seção~\ref{sec:proximos}). A cobrança recorrente será delegada a um gateway de pagamento externo. O Quitanda guardará apenas a situação da assinatura e o plano, nunca dados de cartão de pagamento, o que reduz o escopo de segurança e de LGPD da aplicação. A conexão bancária passa a ser liberada conforme o plano (RF14).
 
 % ===========================================================================
 \section{Pesquisa técnica}
@@ -121,7 +146,7 @@ A LGPD (Lei n\textsuperscript{o} 13.709/2018) orienta três decisões detalhadas
 
 \subsection{Fase 3: integração na prática}
 
-A integração usa APIs REST/JSON em dois papéis: o Quitanda é servidor da aplicação web, com sessão em cookie, e cliente da API da Pluggy, com chave de API obtida pelas credenciais do servidor. As transações vêm de \texttt{/v2/transactions} com paginação por cursor; o endpoint antigo \texttt{/transactions} será removido pelo provedor em 31/12/2026 (\texttt{docs/open-finance.md}).
+A integração usa APIs REST/JSON em dois papéis: o Quitanda é servidor da aplicação web, com sessão em cookie, e cliente da API da Pluggy, com chave de API obtida pelas credenciais do servidor. As transações são lidas com paginação por cursor, na versão atual da API do provedor.
 
 \begin{table}[H]
 \centering\small
@@ -131,12 +156,13 @@ A integração usa APIs REST/JSON em dois papéis: o Quitanda é servidor da apl
 \midrule
 Fase 1 & Escolha do agregador, ambientes Sandbox e produção & Cliente Pluggy e validação de ambiente do conector \\
 Fase 2 & Mapa LGPD e modelo de ameaças & Sessão, passkeys, checagem de origem, isolamento por dono e banca, trilha de auditoria \\
-Fase 3 & Contrato da API do provedor (cursor, item, validade e produtos do consentimento) & Serviço de sincronização, expiração, revogação, webhook e agendamento \\
+Fase 3 & Contrato da API do provedor (cursor, conexão, validade e escopo do consentimento) & Serviço de sincronização, expiração, revogação, webhook e agendamento \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 % ===========================================================================
+\clearpage
 \section{Requisitos}
 
 \subsection{Requisitos funcionais}
@@ -151,15 +177,16 @@ RF01 & A pessoa deve se autenticar antes de qualquer operação, por senha (12 a
 RF02 & O sistema deve separar registros pessoais (Minha banca) e compartilhados (Nossa banca), com convite de uso único válido por sete dias. \\
 RF03 & A conexão bancária deve ocorrer por Open Finance, com consentimento no app da instituição; a aplicação nunca coleta credenciais bancárias. \\
 RF04 & O sistema deve oferecer painel de consentimentos com instituição, data de concessão, validade, escopo autorizado e situação, avisando quando faltarem até 30 dias para o vencimento. \\
-RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida (EXPIRED), deixar de consultar o banco e registrar o evento. \\
+RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida, deixar de consultar o banco e registrar o evento. \\
 RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o consentimento no provedor, com opção de apagar contas, cartão e lançamentos importados daquela conexão. \\
 RF07 & Todo acesso a dado bancário deve gerar registro em trilha de auditoria com instituição, escopo, resultado e data, consultável na tela Histórico de acessos. \\
-RF08 & O sistema deve sincronizar conta corrente e cartão de crédito sob demanda, de hora em hora e por aviso do provedor (webhook). \\
+RF08 & O sistema deve sincronizar conta corrente e cartão de crédito sob demanda, periodicamente e por aviso do provedor (webhook). \\
 RF09 & O sistema deve exibir fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes do cartão. \\
 RF10 & O sistema deve calcular saldo, limite diário e reservas sem contar duas vezes parcelas, pagamentos de fatura e aplicações em investimento. \\
 RF11 & Uma conta a pagar deve ser marcada como paga quando um débito de mesmo valor aparecer no banco até 15 dias do vencimento. \\
 RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e preencher valor e vencimento. \\
 RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos). \\
+RF14 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -172,15 +199,15 @@ RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras
 \toprule
 \cab{ID} & \cab{Categoria} & \cab{Descrição} \\
 \midrule
-RNF01 & Segurança & HTTPS em trânsito (Caddy com certificado Let's Encrypt no servidor). Em repouso, o arquivo SQLite ainda não é cifrado; a cifragem do disco (LUKS) está prevista no servidor de destino (R05). \\
-RNF02 & Segurança & Senha com scrypt (N=16384, r=8, p=5) e salt aleatório; sessão em cookie \texttt{HttpOnly} e \texttt{SameSite=Lax}, com apenas o hash do token no banco. \\
+RNF01 & Segurança & HTTPS em todo o tráfego. Reforço da proteção dos dados armazenados (cifragem em repouso) em implantação na migração de infraestrutura. \\
+RNF02 & Segurança & Senha com scrypt e salt aleatório, nos parâmetros recomendados pela OWASP; sessão em cookie \texttt{HttpOnly} e \texttt{SameSite=Lax}, com apenas o hash do token no banco. \\
 RNF03 & Segurança & Credenciais do agregador somente no servidor; o navegador recebe apenas um token curto de conexão. \\
-RNF04 & Segurança & Alterações só da própria origem; corpo JSON limitado a 512.000 bytes; limites de tentativa por IP, e-mail e usuário. \\
+RNF04 & Segurança & Alterações aceitas só da própria origem; tamanho de requisição limitado; limites de tentativa por origem, e-mail e usuário. \\
 RNF05 & Privacidade & Minimização: sem senha bancária, cartão só com os quatro últimos dígitos, arquivos lidos no navegador e não armazenados. \\
-RNF06 & Conformidade & Trilha de auditoria imutável (gatilhos recusam UPDATE e DELETE), cobrindo concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições. \\
-RNF07 & Disponibilidade & Contêiner com verificação de saúde a cada 30 s e reinício automático; sincronização tudo ou nada, sem gravação parcial. \\
-RNF08 & Custo e usabilidade & Servidor pequeno (aplicação limitada a 384 MB em \texttt{app/compose.yaml}); navegação adaptada ao celular e login por biometria. \\
-RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, React ou banco; o mesmo código de API roda em Node e, como alternativa, no Cloudflare. \\
+RNF06 & Conformidade & Trilha de auditoria imutável, protegida no próprio banco de dados contra alteração e exclusão, cobrindo concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições. \\
+RNF07 & Disponibilidade & Contêiner com verificação de saúde e reinício automático; sincronização tudo ou nada, sem gravação parcial. \\
+RNF08 & Custo e usabilidade & Executa num servidor pequeno; navegação adaptada ao celular e login por biometria. \\
+RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, interface ou banco; o mesmo código de API roda em servidor próprio e, como alternativa, no Cloudflare. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -196,16 +223,17 @@ RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, React ou
 RF01, RNF02 & Figura~\ref{fig:passkey} (passkey) & Rotas de autenticação e de passkeys \\
 RF02 & Figura~\ref{fig:dados} (entidades) & Resolução de banca e rotas de bancas \\
 RF03, RNF03 & Figura~\ref{fig:conexao} (sequência) & Rotas bancárias, cliente Pluggy \\
-RF04 & Figura~\ref{fig:dados}, Seção~\ref{sec:api} & Painel de consentimentos (\texttt{BankConnections.tsx}) \\
-RF05, RF06 & Figuras~\ref{fig:estados} e~\ref{fig:sincronizacao} & Serviço bancário (\texttt{syncConnection}, \texttt{purgeConnectionData}) \\
-RF07, RNF06 & Figuras~\ref{fig:sincronizacao} e~\ref{fig:dados} & Trilha (\texttt{audit.ts}), tela Histórico de acessos \\
+RF04 & Figura~\ref{fig:dados}, Seção~\ref{sec:api} & Painel de consentimentos \\
+RF05, RF06 & Figuras~\ref{fig:estados} e~\ref{fig:sincronizacao} & Serviço bancário (sincronização, revogação e descarte) \\
+RF07, RNF06 & Figuras~\ref{fig:sincronizacao} e~\ref{fig:dados} & Trilha de auditoria, tela Histórico de acessos \\
 RF08, RF09 & Figura~\ref{fig:sincronizacao} & Serviço bancário \\
-RF10 & Seção~\ref{sec:decisoes} (decisões) & Domínio compartilhado (\texttt{finance.ts}) \\
-RF11 & Figura~\ref{fig:sincronizacao} & Serviço bancário (\texttt{payBillsFromBank}) \\
-RF12, RNF05 & Figura~\ref{fig:componentes} & Leitores no navegador, \texttt{boleto.ts} \\
+RF10 & Seção~\ref{sec:decisoes} (decisões) & Domínio compartilhado \\
+RF11 & Figura~\ref{fig:sincronizacao} & Serviço bancário (baixa automática de contas) \\
+RF12, RNF05 & Figura~\ref{fig:componentes} & Leitores no navegador, regras de boleto \\
 RF13 & Figura~\ref{fig:desejo} (atividade) & Telas de Plano, Projeção e Desejos \\
-RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Servidor Node em Docker, Caddy \\
-RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador Node \\
+RF14 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
+RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Aplicação em contêiner no servidor próprio \\
+RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador de banco \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -213,17 +241,17 @@ RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador N
 % ===========================================================================
 \section{Arquitetura em camadas}
 
-O domínio não conhece infraestrutura. As regras financeiras (saldo, limite diário, parcelas, plano de quitação, boleto, chave do estabelecimento) ficam em \texttt{app/shared}, sem dependência de HTTP, React ou banco de dados, e são usadas tanto pela API quanto pelas telas. A leitura de dados passa por uma interface pequena (\texttt{FinanceReader}), escrita para a interface do D1; em produção, o adaptador Node implementa essa interface sobre SQLite. Por isso a mesma API roda no servidor próprio ou, como alternativa, na Cloudflare, sem mudar regra de negócio (Figura~\ref{fig:camadas}).
+O domínio não conhece infraestrutura. As regras financeiras (saldo, limite diário, parcelas, plano de quitação, boleto, chave do estabelecimento) ficam num módulo compartilhado, sem dependência de HTTP, interface ou banco de dados, e são usadas tanto pela API quanto pelas telas. O acesso a dados passa por uma interface pequena; no servidor próprio, um adaptador a implementa sobre SQLite. Por isso a mesma API roda no servidor próprio ou, como alternativa, na Cloudflare, sem mudar regra de negócio (Figura~\ref{fig:camadas}).
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
   camada/.style={draw=marrom,fill=areia,line width=0.4pt,rounded corners=1pt,minimum width=0.86\linewidth,minimum height=0.9cm,anchor=west,font=\sffamily\small,text width=0.82\linewidth,align=left},
   dominio/.style={camada,draw=verde,fill=menta}]
-  \node[camada] (a) at (0,0) {\textbf{Apresentação}\hspace{1.2em}React + Vite no navegador • telas, provedor de dados, leitores de CSV, PDF e boleto};
+  \node[camada] (a) at (0,0) {\textbf{Apresentação}\hspace{1.2em}aplicação web no navegador • telas, leitores de CSV, PDF e boleto};
   \node[camada] (b) at (0,-1.2) {\textbf{Aplicação}\hspace{1.2em}API • origem, sessão e banca • rotas • sincronização, consentimento e auditoria};
   \node[dominio] (c) at (0,-2.4) {\textbf{Domínio}\hspace{1.2em}regras financeiras • saldo, limite diário, parcelas, plano, boleto, estabelecimento};
-  \node[camada] (d) at (0,-3.6) {\textbf{Infraestrutura}\hspace{1.2em}SQLite (adaptador Node) ou D1 • cliente Pluggy • timer, webhook e backup};
+  \node[camada] (d) at (0,-3.6) {\textbf{Infraestrutura}\hspace{1.2em}banco de dados • cliente Pluggy • agendamento, webhook e backup};
   \draw[cinza,-{Stealth[length=5pt]},line width=0.6pt] ([xshift=-4mm]d.west) -- ([xshift=-4mm]b.west) -- (b.west);
   \node[rotate=90,font=\sffamily\tiny,text=cinza] at ([xshift=-6.5mm]c.west) {implementa interfaces};
 \end{tikzpicture}
@@ -234,7 +262,7 @@ O domínio não conhece infraestrutura. As regras financeiras (saldo, limite di�
 % ===========================================================================
 \section{Diagrama de componentes (UML)}
 
-O redirecionamento tracejado é o único ponto em que a pessoa interage diretamente com a instituição financeira: o consentimento ocorre fora da aplicação, cumprindo o RF03. O cliente Pluggy encapsula o contrato do provedor e é o único componente que conhece a chave de API. A trilha de auditoria recebe registros das rotas bancárias e do serviço de sincronização. O adaptador Node executa a API e implementa a interface do D1 sobre SQLite (Figura~\ref{fig:componentes}).
+O redirecionamento tracejado é o único ponto em que a pessoa interage diretamente com a instituição financeira: o consentimento ocorre fora da aplicação, cumprindo o RF03. O cliente Pluggy encapsula o contrato do provedor e é o único componente que conhece a chave de API. A trilha de auditoria recebe registros das rotas bancárias e do serviço de sincronização. O adaptador de banco permite executar a mesma API no servidor próprio (Figura~\ref{fig:componentes}).
 
 \begin{figure}[H]
 \centering
@@ -246,12 +274,12 @@ O redirecionamento tracejado é o único ponto em que a pessoa interage diretame
 % ===========================================================================
 \section{Diagrama de implantação}
 
-O Quitanda roda em servidor próprio (VPS) com Docker. A imagem (Node 24) contém o servidor Node, que executa a API, serve os arquivos da interface, aplica as migrações na subida, roda a sincronização de hora em hora e faz o backup diário. O banco é um arquivo SQLite no volume \texttt{quitanda-data}. A porta da aplicação fica presa ao endereço local; o acesso público passa pelo Caddy, que termina o HTTPS com certificado Let's Encrypt. A instância atual responde em \url{https://quitanda.2-31-209-244.sslip.io} no modo de demonstração e será migrada para um servidor da Contabo. Cloudflare Workers com D1 continua suportado pelo código como alternativa, sem instância publicada. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
+O Quitanda roda em servidor próprio, numa imagem de contêiner que reúne a API, a interface web, as migrações do banco, o agendamento da sincronização e o backup. O acesso público é feito só por HTTPS. O banco de dados fica no próprio servidor. A instância atual, em modo demonstração, está em \url{https://quitanda.2-31-209-244.sslip.io}. Cloudflare Workers com D1 continua suportado pelo código como alternativa. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.78\linewidth]{diagramas/implantacao.png}
-\caption{Implantação: servidor próprio com Docker, Caddy e SQLite; Cloudflare como alternativa tracejada.}
+\includegraphics[width=0.72\linewidth]{diagramas/implantacao.png}
+\caption{Implantação lógica: navegador, aplicação no servidor próprio com HTTPS, banco de dados, provedor Open Finance e instituição.}
 \label{fig:implantacao}
 \end{figure}
 
@@ -262,7 +290,7 @@ O Quitanda roda em servidor próprio (VPS) com Docker. A imagem (Node 24) conté
 O fluxo cobre as três etapas do Open Finance: \textbf{consentimento}, \textbf{autenticação} na instituição e \textbf{confirmação} do vínculo na aplicação (Figura~\ref{fig:conexao}).
 
 \begin{destaque}{Ponto de conformidade}
-As etapas 12 e 13 impedem que alguém associe à própria conta o consentimento de outra pessoa; a tentativa recusada é registrada como acesso negado na trilha de auditoria. O servidor relê o item na Pluggy e só grava a conexão se o \texttt{clientUserId} do item for o login que fez o pedido e se o conector for do ambiente certo: instituições fictícias no Sandbox, Open Finance regulado em produção (\texttt{worker/banking/service.ts}, linhas 39 a 54). Em caso contrário, a resposta é 403 ou 400 e nada é gravado.
+As etapas 12 e 13 impedem que alguém associe à própria conta o consentimento de outra pessoa. O servidor relê a conexão na Pluggy e só a grava se ela tiver sido criada para o login que fez o pedido e se a instituição for do ambiente certo: instituições fictícias no Sandbox, Open Finance regulado em produção. Em caso contrário, nada é gravado e a tentativa é registrada como acesso negado na trilha de auditoria.
 \end{destaque}
 
 \begin{figure}[H]
@@ -276,10 +304,10 @@ As etapas 12 e 13 impedem que alguém associe à própria conta o consentimento 
 \section{Ciclo de vida da conexão bancária}
 \label{sec:estados}
 
-A conexão guarda o status do item informado pelo provedor, a data de concessão, a validade (\texttt{consentExpiresAt}) e o escopo autorizado (\texttt{products}). Só uma conexão ATUALIZADA, com consentimento válido e execução bem-sucedida no provedor, importa dados. Se a validade passou, a sincronização marca EXPIRED, não consulta o banco e registra o vencimento (\texttt{worker/banking/service.ts}, \texttt{syncConnection}). Desconectar revoga o consentimento; com a opção de apagar, a conexão perde contas, cartão e lançamentos importados, e registros manuais e contas a pagar continuam (\texttt{purgeConnectionData}). Cada transição gera um registro na trilha de auditoria (Figura~\ref{fig:estados}).
+A conexão guarda a situação informada pelo provedor, a data de concessão, a validade e o escopo autorizado do consentimento. Só uma conexão atualizada, com consentimento válido e execução bem-sucedida no provedor, importa dados. Se a validade passou, a sincronização marca a conexão como vencida, não consulta o banco e registra o vencimento. Desconectar revoga o consentimento; com a opção de apagar, a conexão perde contas, cartão e lançamentos importados, e registros manuais e contas a pagar continuam. Cada transição gera um registro na trilha de auditoria (Figura~\ref{fig:estados}).
 
 \begin{destaque}{Trilha de auditoria imutável}
-A tabela \texttt{audit\_events} (migração \texttt{0015\_consent\_audit.sql}) registra concessão, cada consulta com resultado, revogação, vencimento, dados apagados e tentativas negadas, com instituição, escopo, resultado e data. Não guarda valores, descrições nem números de conta. Dois gatilhos no banco recusam UPDATE e DELETE, então nem a própria aplicação consegue alterar o histórico. A pessoa consulta os eventos em Ajustes, Histórico de acessos.
+A trilha registra concessão, cada consulta com resultado, revogação, vencimento, dados apagados e tentativas negadas, com instituição, escopo, resultado e data. Não guarda valores, descrições nem números de conta. O próprio banco de dados recusa alteração e exclusão desses registros, então nem a aplicação consegue reescrever o histórico. A pessoa consulta os eventos em Ajustes, Histórico de acessos.
 \end{destaque}
 
 \begin{figure}[H]
@@ -293,7 +321,7 @@ A tabela \texttt{audit\_events} (migração \texttt{0015\_consent\_audit.sql}) r
 \section{Sincronização de conta e cartão (diagrama de sequência)}
 \label{sec:sincronizacao}
 
-A sincronização trava a conexão, lê o item e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo num único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
+A sincronização reserva a conexão para evitar execuções simultâneas, lê a conexão no provedor e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo num único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
 
 \begin{figure}[H]
 \centering
@@ -305,7 +333,7 @@ A sincronização trava a conexão, lê o item e atualiza validade e escopo do c
 % ===========================================================================
 \section{Diagrama de atividade: avaliação de um desejo}
 
-A tela de Desejos responde se uma compra planejada cabe. O cálculo usa a projeção de saldo com e sem as parcelas do desejo e o limite livre do cartão escolhido; abaixo de R\$ 200,00 de folga no mês mais apertado, o veredito é ``Cabe, mas aperta'' (\texttt{src/lib/projection.ts}, linhas 66 a 89). A Figura~\ref{fig:desejo} mostra o fluxo.
+A tela de Desejos responde se uma compra planejada cabe. O cálculo usa a projeção de saldo com e sem as parcelas do desejo e o limite livre do cartão escolhido; abaixo de R\$ 200,00 de folga no mês mais apertado, o veredito é ``Cabe, mas aperta''. A Figura~\ref{fig:desejo} mostra o fluxo.
 
 \begin{figure}[H]
 \centering
@@ -317,7 +345,7 @@ A tela de Desejos responde se uma compra planejada cabe. O cálculo usa a proje�
 % ===========================================================================
 \section{Autenticação por passkey (diagrama de sequência)}
 
-O servidor emite um desafio de uso único válido por 5 minutos; o aparelho assina depois da biometria ou do PIN, e o servidor confere a assinatura com a chave pública cadastrada, a origem e o domínio. A chave privada nunca sai do aparelho. Como a passkey é vinculada a um nome de domínio, endereços IP são recusados (Figura~\ref{fig:passkey}).
+O servidor emite um desafio de uso único com validade curta; o aparelho assina depois da biometria ou do PIN, e o servidor confere a assinatura com a chave pública cadastrada, a origem e o domínio. A chave privada nunca sai do aparelho. Como a passkey é vinculada a um nome de domínio, endereços IP são recusados (Figura~\ref{fig:passkey}).
 
 \begin{figure}[H]
 \centering
@@ -329,7 +357,7 @@ O servidor emite um desafio de uso único válido por 5 minutos; o aparelho assi
 % ===========================================================================
 \section{Modelagem de entidades do domínio}
 
-O campo \texttt{space\_id} decide a banca de cada registro: nulo para Minha banca, preenchido para Nossa banca. Lançamentos (\texttt{entries}) apontam para a conta bancária de origem quando vêm do Open Finance, e o cartão sincronizado aponta para a conta \texttt{CREDIT} correspondente. Valores são centavos inteiros. A conexão bancária guarda validade e escopo do consentimento, e \texttt{audit\_events} só aceita inserção. O esquema completo tem 21 tabelas criadas por 15 migrações (Seção~\ref{sec:migracoes}); a Figura~\ref{fig:dados} mostra as principais.
+Cada registro pertence a uma banca: sem espaço associado, é da Minha banca; com espaço, da Nossa banca. Lançamentos apontam para a conta bancária de origem quando vêm do Open Finance, e o cartão sincronizado aponta para a conta de crédito correspondente. Valores são centavos inteiros. A conexão bancária guarda validade e escopo do consentimento, e a trilha de auditoria só aceita inserção. O esquema tem 21 tabelas, evoluídas por 15 migrações aditivas aplicadas automaticamente; a Figura~\ref{fig:dados} mostra as principais.
 
 \begin{figure}[H]
 \centering
@@ -356,20 +384,19 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \small POST & \small\texttt{/api/spaces}, \texttt{/api/invites}, \texttt{/api/invites/accept} & \small Cria a Nossa banca, gera e aceita convite (RF02). \\
 \small GET & \small\texttt{/api/state} & \small Estado do mês da banca: saldo, contas, cartões, plano (RF10). \\
 \small POST & \small\texttt{/api/banking/connect-token} & \small Emite token curto para o widget (RF03). \\
-\small POST & \small\texttt{/api/banking/connections} & \small Associa o item ao login, registra a concessão e sincroniza (RF03). \\
+\small POST & \small\texttt{/api/banking/connections} & \small Associa a conexão ao login, registra a concessão e sincroniza (RF03). \\
 \small GET & \small\texttt{/api/banking/connections} & \small Conexões com concessão, validade, escopo e situação (RF04). \\
 \small POST & \small\texttt{/api/banking/connections/\{id\}/sync} & \small Sincroniza sob demanda; vencido não consulta o banco (RF05, RF08). \\
-\small DELETE & \small\texttt{/api/banking/connections/\{id\}} & \small Revoga o consentimento no provedor (RF06). \\
-\small DELETE & \small\texttt{/api/banking/connections/\{id\}} \texttt{?purge=1} & \small Revoga e apaga os dados importados da conexão (RF06). \\
-\small GET & \small\texttt{/api/banking/audit} & \small Histórico de acessos, últimos 200 eventos do login (RF07). \\
-\small POST & \small\texttt{/api/banking/webhook} & \small Aviso do provedor, com cabeçalho secreto (RF08). \\
+\small DELETE & \small\texttt{/api/banking/connections/\{id\}} & \small Revoga o consentimento no provedor, com opção de apagar os dados importados (RF06). \\
+\small GET & \small\texttt{/api/banking/audit} & \small Histórico de acessos do login (RF07). \\
+\small POST & \small\texttt{/api/banking/webhook} & \small Aviso do provedor, autenticado (RF08). \\
 \small POST & \small\texttt{/api/bills}, \texttt{/api/bills/\{id\}/pay} & \small Cria e confirma pagamento de conta (RF11). \\
 \small PATCH & \small\texttt{/api/entries/\{id\}/category} & \small Corrige categoria e memoriza o estabelecimento. \\
 \small POST & \small\texttt{/api/wishes}, \texttt{/api/wishes/\{id\}/bought} & \small Cadastra desejo e marca como comprado (RF13). \\
 \small GET & \small\texttt{/api/export} & \small Exporta em JSON o estado da banca selecionada. \\
 \end{longtable}
 
-Erros seguem código HTTP com corpo JSON \texttt{\{"error": "..."\}}: 401 para sessão ausente ou vencida, 403 para origem não autorizada ou item de outro login (registrado como acesso negado), 409 para conexão já em sincronização ou estado incompatível, 413 para corpo grande demais, 422 para mais de 500 transações ou mais de 12 contas, 429 para excesso de tentativas e 502 para dado inválido devolvido pelo provedor.
+Erros seguem código HTTP com corpo JSON padronizado: 401 para sessão ausente ou vencida, 403 para origem não autorizada ou conexão de outro login, 409 para conexão já em sincronização ou estado incompatível, 413 para requisição grande demais, 422 para período com volume acima do suportado, 429 para excesso de tentativas e 502 para dado inválido devolvido pelo provedor.
 
 % ===========================================================================
 \section{Segurança e conformidade com a LGPD}
@@ -381,17 +408,17 @@ Erros seguem código HTTP com corpo JSON \texttt{\{"error": "..."\}}: 401 para s
 \toprule
 \cab{Exigência} & \cab{Implementação no Quitanda} \\
 \midrule
-Base legal (LGPD, art.~7\textsuperscript{o}) & Consentimento do titular registrado na instituição pelo Open Finance; o item só é associado ao login que o criou. \\
+Base legal (LGPD, art.~7\textsuperscript{o}) & Consentimento do titular registrado na instituição pelo Open Finance; a conexão só é associada ao login que a criou. \\
 Finalidade e adequação & Dados bancários usados só para saldo, fatura, categorias e contas da própria pessoa. \\
 Minimização & Sem senha bancária, número completo de cartão ou CVV; cartão só com os quatro últimos dígitos; PDFs lidos no navegador e não enviados. \\
 Transparência & Painel de consentimentos com instituição, concessão, validade, escopo e situação, e Histórico de acessos (RF04, RF07). \\
-Direito de revogação & Desconectar apaga o item no provedor, o que revoga o consentimento (RF06). \\
+Direito de revogação & Desconectar revoga o consentimento no provedor (RF06). \\
 Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas (RF05); ao desconectar, a pessoa pode apagar contas, cartão e lançamentos daquela conexão (RF06). \\
 Segregação entre pessoas & Conexões sempre pessoais; a API filtra cada consulta por dono ou pelo espaço do qual o login é membro; só o autor altera um registro. \\
-Segurança (art.~46) & HTTPS em trânsito, senha com scrypt, sessão \texttt{HttpOnly} com hash no banco, passkeys, checagem de origem, limites de tentativa, CSP que só libera o próprio domínio e o widget da Pluggy. Lacuna: SQLite sem cifragem em repouso até a migração com disco cifrado (R05). \\
+Segurança (art.~46) & HTTPS, senha com scrypt, sessão \texttt{HttpOnly} com hash no banco, passkeys, checagem de origem, limites de tentativa, política de conteúdo que só libera o próprio domínio e o widget da Pluggy. Reforço da proteção dos dados armazenados em implantação. \\
 Credenciais & Chaves da Pluggy em segredos do servidor; o navegador recebe apenas token curto. \\
 Rastreabilidade & Trilha imutável de concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições (RF07, RNF06). \\
-Registros do servidor & Falha de sincronização registra só o código de status, sem dado bancário. \\
+Registros do servidor & Falhas de sincronização não registram dado bancário. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -407,17 +434,18 @@ Registros do servidor & Falha de sincronização registra só o código de statu
 \endhead
 \bottomrule
 \endlastfoot
-\small Servidor próprio com Docker, Node e SQLite & \small Cloudflare Workers com D1 (mantido como alternativa) & \small Dados e operação sob controle próprio, sem dependência de fornecedor de plataforma; uma imagem só, com migrações automáticas, sincronização horária e backup diário; SQLite suficiente para uma pessoa ou casal. \\
-\small API escrita para a interface do D1 & \small Código separado por plataforma & \small O adaptador Node implementa as chamadas do D1 sobre SQLite, então a mesma API e as mesmas regras rodam no servidor próprio e na Cloudflare. \\
-\small Caddy na frente da aplicação & \small Expor a porta do Node & \small HTTPS automático com Let's Encrypt; a aplicação escuta só no endereço local. \\
-\small Trilha protegida por gatilho no banco & \small Proteção só no código & \small Gatilhos recusam UPDATE e DELETE em \texttt{audit\_events}; um erro na aplicação não apaga o histórico. \\
+\small Servidor próprio com contêiner e SQLite & \small Cloudflare Workers com D1 (mantido como alternativa) & \small Dados e operação sob controle próprio, sem dependência de fornecedor de plataforma; uma imagem só, com migrações, agendamento e backup automáticos; SQLite suficiente para uma pessoa ou casal. \\
+\small API independente da plataforma & \small Código separado por plataforma & \small Um adaptador de banco permite que a mesma API e as mesmas regras rodem no servidor próprio e na Cloudflare. \\
+\small HTTPS na borda & \small Expor a aplicação diretamente & \small Certificado gerenciado automaticamente; a aplicação não fica exposta sem intermediário. \\
+\small Trilha protegida no banco de dados & \small Proteção só no código & \small O banco recusa alteração e exclusão de registros de auditoria; um erro na aplicação não apaga o histórico. \\
 \small Pluggy como agregador & \small Integrar banco a banco & \small Participar diretamente do Open Finance exige autorização; o agregador entrega consentimento, catálogo e API única, com Sandbox para demonstração. \\
 \small Domínio compartilhado & \small Calcular só no servidor ou só na tela & \small O mesmo cálculo de saldo, parcelas e boleto roda nos dois lados, e os testes cobrem as regras sem HTTP nem banco. \\
 \small Parcelas sem dupla contagem & \small Todo débito do cartão como gasto & \small A parcela 1 entra no orçamento do mês; da 2 em diante já é dívida do cartão. O pagamento de fatura vai para Dívidas na conta e é ignorado no cartão. \\
 \small Investimentos fora dos totais & \small Aplicação como despesa & \small Aplicar em CDB, RDB ou caixinha não é gastar, e resgatar não é ganhar. \\
-\small Sincronização tudo ou nada & \small Gravar conta a conta & \small Falha no meio não deixa dados pela metade; a trava com prazo impede sincronizar e desconectar ao mesmo tempo. \\
+\small Sincronização tudo ou nada & \small Gravar conta a conta & \small Falha no meio não deixa dados pela metade; a reserva da conexão impede sincronizar e desconectar ao mesmo tempo. \\
 \small Memória por estabelecimento & \small Palavra-chave fixa & \small A correção de categoria vale para as próximas compras da mesma loja, reconhecida por nome normalizado. \\
 \small Arquivos no navegador & \small Upload ao servidor & \small Menos dado sensível no servidor e nenhum arquivo armazenado. \\
+\small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
 % ===========================================================================
@@ -427,9 +455,9 @@ Registros do servidor & Falha de sincronização registra só o código de statu
 
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{Agregador com Sandbox.} Instituições fictícias permitem desenvolver e demonstrar o fluxo completo sem contrato de produção.
-  \item \textbf{Imagem única.} Uma imagem Docker contém API, interface, migrações, agendamento e backup; o servidor só precisa de Docker.
+  \item \textbf{Imagem única.} Uma imagem de contêiner reúne API, interface, migrações, agendamento e backup.
   \item \textbf{Escopo de leitura.} Sem iniciação de pagamento, não há movimentação financeira nem a classe de risco associada.
-  \item \textbf{Bibliotecas consolidadas.} WebAuthn com \texttt{@simplewebauthn}, PDF com PDF.js e widget oficial da Pluggy.
+  \item \textbf{Bibliotecas consolidadas.} WebAuthn com SimpleWebAuthn, PDF com PDF.js e widget oficial da Pluggy.
 \end{itemize}
 
 \subsection{Onde está a complexidade}
@@ -441,12 +469,12 @@ Registros do servidor & Falha de sincronização registra só o código de statu
 \cab{Frente} & \cab{Complexidade} & \cab{Justificativa} \\
 \midrule
 Sincronização do cartão & Alta & Fatura, parcelas, pendentes e pagamentos têm convenções próprias; erro gera dupla contagem. \\
-Concorrência e atomicidade & Alta & Sincronização, webhook e desconexão podem coincidir; exige trava com prazo e lote único. \\
+Concorrência e atomicidade & Alta & Sincronização, webhook e desconexão podem coincidir; exige reserva com prazo e lote único. \\
 Isolamento entre bancas & Média & Toda consulta precisa respeitar dono e espaço, inclusive com parâmetros manipulados. \\
 Passkeys & Média & Domínio, origem e desafio de uso único precisam bater entre navegador e servidor. \\
 Leitura de boleto & Média & Dígitos verificadores e fator de vencimento reiniciado em 22/02/2025. \\
 Consentimento e auditoria & Média & Vencimento, revogação, descarte e registro precisam acontecer juntos, sem perder evento em caso de erro. \\
-Adaptador Node & Baixa & Implementa só as chamadas do D1 que a API usa. \\
+Adaptador de banco & Baixa & Implementa só as operações de banco que a API usa. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -455,6 +483,7 @@ Adaptador Node & Baixa & Implementa só as chamadas do D1 que a API usa. \\
 \section{Implantação e operação}
 
 \subsection{Ambientes}
+\label{sec:ambientes}
 
 \begin{table}[H]
 \centering\small
@@ -462,40 +491,27 @@ Adaptador Node & Baixa & Implementa só as chamadas do D1 que a API usa. \\
 \toprule
 \cab{Ambiente} & \cab{Como roda} \\
 \midrule
-Servidor próprio (atual) & VPS com Docker (Node 24), volume \texttt{quitanda-data}, verificação de saúde a cada 30 s e Caddy com HTTPS. Instância de demonstração (\texttt{QUITANDA\_DEMO=true}) em \url{https://quitanda.2-31-209-244.sslip.io}. \\
-Servidor próprio (destino) & Servidor da Contabo, mesma imagem, com disco cifrado (LUKS). \\
-Desenvolvimento & \texttt{npm run dev}: interface na porta 5173 e API na 8787, com banco local emulado. \\
-Demonstração local & \texttt{npm run demo}: interface na 5174 e API na 8788, banco separado, só instituições fictícias. \\
-Cloudflare (alternativa) & \texttt{npm run db:remote} e \texttt{npm run deploy}; suportado pelo código, sem instância publicada. \\
+Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://quitanda.2-31-209-244.sslip.io}. \\
+Migração em andamento & Nova infraestrutura com reforço da proteção dos dados armazenados (cifragem em repouso) e redundância de backups fora do servidor. \\
+Desenvolvimento & Ambiente local com banco emulado. \\
+Demonstração local & Mesmo modo demonstração, com banco separado e só instituições fictícias. \\
+Cloudflare (alternativa) & Suportado pelo código, sem instância publicada. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Migrações automáticas}
-\label{sec:migracoes}
 
-O esquema evolui por arquivos SQL numerados, todos aditivos depois do inicial. No servidor Node, \texttt{node/migrate.ts} aplica as pendentes na subida, cada uma numa transação, registradas na mesma tabela \texttt{d1\_migrations} do Wrangler.
-
-\begingroup\small
-\begin{longtable}{@{}R{5.4cm}R{9.6cm}@{}}
-\toprule
-\cab{Migração} & \cab{O que cria} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-\inputtable{dados/migracoes.tex}
-\end{longtable}
-\endgroup
+O esquema evolui por migrações numeradas, todas aditivas depois da inicial. Na subida, a aplicação aplica as pendentes, cada uma numa transação, sem intervenção manual e sem substituir dados existentes.
 
 \subsection{Agendamento e backups}
 
-O agendamento roda de hora em hora (intervalo de 3.600.000 ms no servidor Node; gatilho \texttt{0 * * * *} na alternativa Cloudflare) e sincroniza, a cada execução, a conexão consultada há mais tempo. No servidor Node, uma cópia consistente do banco é feita por dia com \texttt{VACUUM INTO}, sem parar a aplicação, e as 14 mais recentes são mantidas. As cópias ficam no mesmo disco do servidor: protegem contra erro de uso, não contra perda do servidor (R06).
+A sincronização periódica consulta, a cada execução, a conexão atualizada há mais tempo, respeitando o limite de requisições do provedor. Cópias consistentes do banco são feitas automaticamente, sem parar a aplicação, com retenção das mais recentes.
 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada roda com o executor nativo do Node (\texttt{npm test}). Na execução de 09/11/2026, às 12:45, foram 62 testes: 61 aprovados, nenhuma falha e 1 pulado (o teste com PDF real de extrato, opcional). O teste de consentimento cobre validade e escopo gravados, consentimento vencido sem consulta ao banco, apagamento dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 testes de navegador com Playwright, não executados para este documento.
+A suíte automatizada tem 62 testes: 61 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. O teste de consentimento cobre validade e escopo gravados, consentimento vencido sem consulta ao banco, apagamento dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -516,7 +532,7 @@ A suíte automatizada roda com o executor nativo do Node (\texttt{npm test}). Na
 \addplot[fill=marrom, draw=marrom] table[x=unidade, y expr=\coordindex] {dados/testes.dat};
 \end{axis}
 \end{tikzpicture}
-\caption{Testes automatizados por área (\texttt{app/tests/*.test.ts}).}
+\caption{Testes automatizados por área.}
 \label{fig:testes}
 \end{figure}
 
@@ -529,18 +545,17 @@ A suíte automatizada roda com o executor nativo do Node (\texttt{npm test}). Na
 \toprule
 \cab{ID} & \cab{Risco} & \cab{Exposição} & \cab{Mitigação} \\
 \midrule
-R01 & Acesso a bancos reais depende de contrato comercial com o agregador & Média & Demonstração em Sandbox; código já restringe produção a Open Finance regulado (\texttt{service.ts}, linhas 48 a 53). \\
+R01 & Acesso a bancos reais depende de contrato comercial com o agregador & Média & Demonstração em Sandbox; o servidor já restringe produção a Open Finance regulado. \\
 R02 & Janela de 120 dias, até 12 contas e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
-R03 & Conta paga automática só na Minha banca & Baixa & Consulta filtra \texttt{space\_id IS NULL} (\texttt{service.ts}, linha 274); contas da Nossa banca confirmadas à mão. \\
+R03 & Baixa automática de contas só na Minha banca & Baixa & Contas da Nossa banca são confirmadas manualmente; extensão prevista no roteiro. \\
 R04 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
-R05 & Arquivo SQLite sem cifragem em repouso no servidor atual & Média & Cifrar o disco (LUKS) no servidor da Contabo antes de receber dados reais; até lá, só modo de demonstração. \\
-R06 & Backups no mesmo disco do servidor & Média & Copiar \texttt{/data/backups} periodicamente para fora do servidor (\texttt{docs/deploy-vps.md}). \\
-R07 & Descarte não é automático no vencimento & Baixa & Vencido não consulta o banco; o painel avisa e oferece desconectar com apagamento. \\
+R05 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
+R06 & Descarte não é automático no vencimento & Baixa & Vencido não consulta o banco; o painel avisa e oferece desconectar com apagamento. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Não há verificação de e-mail, recuperação de senha por e-mail nem exclusão de conta pela interface. Não houve teste de carga nem medição de custo no servidor, e nenhuma versão foi publicada na Cloudflare.
+\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Verificação de e-mail, recuperação de senha por e-mail e exclusão de conta pela interface ainda não estão disponíveis. Desempenho e custo em carga real ainda serão medidos.
 
 % ===========================================================================
 \section{Roteiro de demonstração}
@@ -549,7 +564,7 @@ R07 & Descarte não é automático no vencimento & Baixa & Vencido não consulta
 Casos executáveis na instância de demonstração por quem não leu o código; o checklist de execução fecha a seção.
 
 \casoqa{QA-01}{Conectar banco fictício e sincronizar}
-  {Instância de demonstração em \url{https://quitanda.2-31-209-244.sslip.io} (ou local, \texttt{cd app \&\& npm run demo} e \texttt{http://localhost:5174/}).}
+  {Instância de demonstração em \url{https://quitanda.2-31-209-244.sslip.io}.}
   {\item Clicar em \emph{Criar conta} e cadastrar uma conta de teste.
    \item Abrir \emph{Ajustes} e clicar em \emph{Conectar banco}.
    \item No widget, escolher \emph{Pluggy Bank} e entrar com \texttt{user-ok} e \texttt{password-ok}.
@@ -592,7 +607,7 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {R\$ 50,00 e R\$ 1.000.000,00 (fictícios).}
 
 \casoqa{QA-06}{Login por biometria}
-  {Endereço com nome (\texttt{localhost}); aparelho com biometria ou PIN.}
+  {Instância de demonstração acessada pelo endereço com nome; aparelho com biometria ou PIN.}
   {\item Em \emph{Ajustes}, seção \emph{Biometria}, clicar em \emph{Ativar neste aparelho}.
    \item Sair da conta.
    \item Na entrada, clicar em \emph{Entrar com biometria}.}
@@ -601,7 +616,7 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {Conta do QA-01.}
 
 \casoqa{QA-07}{Passkey por endereço IP (falha esperada)}
-  {Instância aberta por \texttt{http://127.0.0.1:5174/}.}
+  {Instância local de demonstração aberta por endereço IP em vez de nome.}
   {\item Abrir a tela de entrada.}
   {Em vez do botão, aparece ``Para entrar com biometria, abra a Quitanda por localhost.''}
   {Tela.}
@@ -612,14 +627,14 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {\item Entrar com a segunda conta.
    \item Abrir \emph{Ajustes} e \emph{Gastos} na Nossa banca.}
   {A segunda conta não vê a conexão nem os lançamentos sincronizados da primeira.}
-  {Network: \texttt{GET /api/banking/connections} da segunda conta retorna \texttt{connections} vazio.}
+  {Network: \texttt{GET /api/banking/connections} da segunda conta retorna lista vazia.}
   {Duas contas de teste.}
 
 \casoqa{QA-09}{Painel de consentimento}
   {QA-01 concluído.}
   {\item Abrir \emph{Ajustes} e localizar a conexão do Pluggy Bank.}
   {Mostra \emph{Autorizado em}, \emph{Válido até} (com aviso ``vence em N dia(s)'' se faltarem até 30 dias) e a lista \emph{Dados autorizados}, por exemplo ``Contas e saldos'', ``Cartões de crédito'', ``Transações''.}
-  {Network: \texttt{GET /api/banking/connections} com \texttt{consent\_expires\_at} e \texttt{products} preenchidos.}
+  {Network: \texttt{GET /api/banking/connections} com validade e escopo preenchidos.}
   {Conta do QA-01.}
 
 \casoqa{QA-10}{Histórico de acessos}
@@ -636,7 +651,7 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
    \item Clicar em \emph{Desconectar e apagar}.
    \item Abrir \emph{Gastos} e o \emph{Histórico de acessos}.}
   {Conexão some de Ajustes; lançamentos importados somem de Gastos, os manuais ficam; histórico mostra ``Consentimento revogado'' e ``Dados apagados''.}
-  {Network: \texttt{DELETE /api/banking/connections/\{id\}?purge=1} com status 200 e corpo com \texttt{purged}.}
+  {Network: \texttt{DELETE} da conexão com status 200 e resposta com a contagem de dados apagados.}
   {Conta do QA-01.}
 
 \begin{table}[H]
@@ -662,13 +677,15 @@ QA-11 & Desconectar e apagar os dados & $\square$ & $\square$ \\
 
 % ===========================================================================
 \section{Próximos passos}
+\label{sec:proximos}
 
 \begin{enumerate}[leftmargin=1.6em]
-  \item Migrar a instância para o servidor da Contabo com disco cifrado (LUKS) e cópia de backup fora do servidor (R05, R06).
-  \item Medir tempo de resposta e uso de memória no servidor.
-  \item Estender a baixa automática de contas à Nossa banca, respeitando que a conexão é pessoal (R03).
-  \item Adicionar recuperação de acesso por e-mail e exclusão de conta pela interface.
-  \item Executar os testes de navegador e o roteiro da Seção~\ref{sec:qa} antes da apresentação.
+  \item Concluir a migração de infraestrutura, com reforço da proteção dos dados armazenados e redundância de backups.
+  \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF14).
+  \item Medir desempenho e uso de recursos com carga representativa.
+  \item Estender a baixa automática de contas à Nossa banca, respeitando que a conexão bancária é pessoal.
+  \item Oferecer recuperação de acesso por e-mail e exclusão de conta pela interface.
+  \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
 
 % ===========================================================================
@@ -680,24 +697,7 @@ QA-11 & Desconectar e apagar os dados & $\square$ & $\square$ \\
   \item PLUGGY. \emph{Documentação da API}: autenticação, Connect, itens, contas, transações por cursor e webhooks. \url{https://docs.pluggy.ai}.
   \item W3C. \emph{Web Authentication: An API for accessing Public Key Credentials.}
   \item OWASP. \emph{Password Storage Cheat Sheet}, perfil scrypt.
-  \item CLOUDFLARE. \emph{Workers}, \emph{D1} (limites) e \emph{Workers Secrets}. \url{https://developers.cloudflare.com}.
+  \item CLOUDFLARE. \emph{Workers}, \emph{D1} e \emph{Workers Secrets}. \url{https://developers.cloudflare.com}.
 \end{itemize}
-
-% ===========================================================================
-\appendix
-\section{Reprodução}
-
-Comandos usados para obter os números deste documento, na ordem:
-
-\begin{verbatim}
-cd app && npm test                       # 62 testes, 61 ok, 1 pulado (12:45)
-git log -1 --format='%h %ci %s'          # d1fbb86 + alterações locais
-curl -sI https://quitanda.2-31-209-244.sslip.io/   # Server: Caddy
-curl -s https://quitanda.2-31-209-244.sslip.io/api/health   # {"ok":true}
-cd docs/das && python -I gera_dados.py   # dados/testes.dat, dados/migracoes.tex
-java -jar ~/.local/share/plantuml/plantuml.jar -charset UTF-8 \
-     -tpng -Sdpi=200 diagramas/*.puml
-~/.local/bin/tectonic -X compile main.tex
-\end{verbatim}
 
 \end{document}

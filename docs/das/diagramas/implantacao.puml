@@ -5,21 +5,13 @@
 actor "Pessoa usuária" as U
 
 node "Navegador (celular ou computador)" as NAV {
-  rectangle "Aplicação React" as SPA
-  rectangle "PDF.js" as PDF
-  rectangle "Autenticador\n(passkey)" as AUTH
+  rectangle "Aplicação web" as SPA
   rectangle "Widget\nPluggy Connect" <<externo>> as WID
 }
 
-node "Servidor próprio (VPS) • Docker" as VPS {
-  rectangle "Caddy\nHTTPS (Let's Encrypt)" as CADDY
-  rectangle "Servidor Node\nAPI + arquivos estáticos\ntimer de hora em hora" as NODE
-  database "SQLite em volume\n+ backup diário" as SQL
-}
-
-node "Alternativa suportada: Cloudflare" as CF {
-  rectangle "Worker + cron" as API
-  database "D1" as D1
+node "Servidor próprio" as SRV {
+  rectangle "Aplicação Quitanda\n(contêiner)" as APP
+  database "Banco de dados" as DB
 }
 
 node "Provedor Open Finance" <<externo>> as PV {
@@ -28,13 +20,9 @@ node "Provedor Open Finance" <<externo>> as PV {
 node "Instituição financeira" <<externo>> as BANCO
 
 U --> NAV
-SPA --> CADDY : HTTPS • JSON
-CADDY --> NODE : porta 8787 local
-NODE --> SQL
-NODE --> PLG : API key
+SPA --> APP : HTTPS
+APP --> DB
+APP --> PLG : HTTPS
 WID --> PLG : token curto
 PLG --> BANCO : consentimento do titular
-SPA ..> API : alternativa
-API ..> D1
-API ..> PLG
 @enduml

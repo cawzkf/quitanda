@@ -3,13 +3,13 @@
 autonumber "0."
 hide footbox
 
-participant "Gatilho\n(botão, timer\nou webhook)" as G
+participant "Gatilho\n(botão, agendamento\nou webhook)" as G
 participant "Serviço\nbancário" as SVC
 participant "API Pluggy" as PLG
 participant "Base de\nlançamentos" as DB
 
 G -> SVC : sincroniza a conexão
-SVC -> DB : trava a conexão por até 5 minutos
+SVC -> DB : reserva a conexão
 SVC -> PLG : GET item (dono, status, validade e escopo)
 SVC -> DB : grava data de concessão, validade e escopo
 alt consentimento vencido
@@ -23,6 +23,6 @@ else consentimento válido
   SVC -> DB : débito de mesmo valor até 15 dias do vencimento marca a conta paga
   SVC -> DB : registra a consulta na trilha (resultado, sem valores)
 end
-SVC -> DB : libera a trava
+SVC -> DB : libera a conexão
 SVC --> G : importados, atualizados e contas pagas
 @enduml
