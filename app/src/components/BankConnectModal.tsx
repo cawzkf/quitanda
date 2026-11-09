@@ -33,6 +33,8 @@ export function BankConnectModal({
   const [review, setReview] = useState<(ConsentPreview & { itemId: string }) | null>(null)
   const alive = useRef(true)
   const saving = useRef(false)
+  /** Set once the widget hands over an authorized item; its own close event must not cancel the flow. */
+  const handedOff = useRef(false)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -66,6 +68,7 @@ export function BankConnectModal({
   const save = async (itemId: string, confirmed = false) => {
     if (saving.current) return
     saving.current = true
+    handedOff.current = true
     setPendingItem(itemId)
     setWidget(null)
     setBusy(true)
@@ -84,6 +87,7 @@ export function BankConnectModal({
   /** New connections stop for explicit confirmation; a reconnection renews an existing one. */
   const authorized = async (itemId: string) => {
     if (connectionId) return save(itemId)
+    handedOff.current = true
     setWidget(null)
     setPendingItem(itemId)
     setBusy(true)
@@ -198,7 +202,7 @@ export function BankConnectModal({
           }
         }}
         onClose={() => {
-          if (!saving.current && alive.current) onClose()
+          if (!saving.current && !handedOff.current && alive.current) onClose()
         }}
       />
     )
