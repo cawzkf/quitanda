@@ -1,5 +1,5 @@
 area;unidade
-Sincronizacao Open Finance;12
+Sincronizacao Open Finance;13
 Cliente Pluggy;15
 Saldo bancario e parcelas;5
 Calculos e importacao;14
@@ -7,3 +7,4 @@ Conversa (regras);8
 Boleto;5
 Servidor e migracoes;3
 Passkeys;1
+E-mail e recuperacao;1

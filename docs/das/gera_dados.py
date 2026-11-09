@@ -15,6 +15,7 @@ AREAS = [
     ("boleto.test.ts", "Boleto"),
     ("node.test.ts", "Servidor e migracoes"),
     ("passkeys.test.ts", "Passkeys"),
+    ("email.test.ts", "E-mail e recuperacao"),
 ]
 TEST = re.compile(r"^\s*test\(", re.M)
 

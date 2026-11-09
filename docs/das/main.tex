@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.7}
+\versao{Versão 1.8}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -78,6 +78,7 @@ Gerenciar consentimentos & Painel em Ajustes com instituição, data de concess�
 Ver histórico de acessos & Lista de concessões, consultas, revogações, vencimentos, dados apagados e tentativas negadas. \\
 Desconectar & Revogação do consentimento no provedor, com opção de apagar os dados importados daquela conexão. \\
 Excluir a conta & Com senha e confirmação digitada, revoga as conexões bancárias e apaga a conta e os dados da pessoa. \\
+Confirmar e-mail e recuperar acesso & Link de confirmação ao criar a conta, com reenvio em Ajustes; ``Esqueci minha senha'' na tela de entrada envia link de redefinição. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -279,6 +280,7 @@ RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e pr
 RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos). \\
 RF14 & A pessoa deve poder excluir a própria conta pela interface, com senha e confirmação digitada; as conexões bancárias são revogadas antes, e nada é apagado se a revogação falhar. \\
 RF15 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
+RF16 & A pessoa deve confirmar o e-mail por link enviado na criação da conta, válido por 48 horas e reenviável em Ajustes; recursos sensíveis exigem e-mail confirmado. ``Esqueci minha senha'' deve enviar link de uso único válido por 30 minutos, com a mesma resposta exista ou não a conta, e a redefinição deve encerrar todas as sessões abertas. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -325,6 +327,7 @@ RF12, RNF05 & Figura~\ref{fig:componentes} & Leitores no navegador, regras de bo
 RF13 & Figura~\ref{fig:desejo} (atividade) & Telas de Plano, Projeção e Desejos \\
 RF14 & Seção~\ref{sec:lgpd} (LGPD) & Exclusão de conta \\
 RF15 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
+RF16 & Seção~\ref{sec:lgpd} (segurança) & Rotas de autenticação, envio de e-mail transacional, tela de entrada e Ajustes \\
 RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Aplicação em contêiner no servidor próprio \\
 RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador de banco \\
 \bottomrule
@@ -474,6 +477,10 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \endlastfoot
 \small POST & \small\texttt{/api/auth/register}, \texttt{/login} & \small Cria conta ou entra com senha (RF01). \\
 \small POST & \small\texttt{/api/passkeys/login/options}, \texttt{/verify} & \small Desafio e verificação da passkey (RF01). \\
+\small POST & \small\texttt{/api/auth/verify-email} & \small Confirma o e-mail com o código do link (RF16). \\
+\small POST & \small\texttt{/api/auth/resend-verification} & \small Reenvia o link de confirmação (RF16). \\
+\small POST & \small\texttt{/api/auth/forgot-password} & \small Pede o link de redefinição; resposta igual exista ou não a conta (RF16). \\
+\small POST & \small\texttt{/api/auth/reset-password} & \small Define nova senha com o código do link e encerra as sessões (RF16). \\
 \small POST & \small\texttt{/api/spaces}, \texttt{/api/invites}, \texttt{/api/invites/accept} & \small Cria a Nossa banca, gera e aceita convite (RF02). \\
 \small GET & \small\texttt{/api/state} & \small Estado do mês da banca: saldo, contas, cartões, plano (RF10). \\
 \small POST & \small\texttt{/api/banking/connect-token} & \small Emite token curto para o widget (RF03). \\
@@ -515,6 +522,7 @@ Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas e,
 Segregação entre pessoas & Conexões sempre pessoais; a API filtra cada consulta por dono ou pelo espaço do qual o login é membro; só o autor altera um registro. \\
 Segurança (art.~46) & HTTPS, senha com scrypt, sessão \texttt{HttpOnly} com hash no banco, passkeys, checagem de origem, limites de tentativa, política de conteúdo que só libera o próprio domínio e o widget da Pluggy. Reforço da proteção dos dados armazenados em implantação. \\
 Credenciais & Chaves da Pluggy em segredos do servidor; o navegador recebe apenas token curto. \\
+Identidade e recuperação de acesso & Links de confirmação e de redefinição com códigos aleatórios de uso único e validade curta; o banco guarda apenas o hash do código; limites de tentativa por origem e por e-mail; a recuperação não revela se o e-mail tem cadastro; e-mails enviados por provedor transacional externo, com autenticação de domínio (SPF, DKIM e DMARC), em nome do domínio próprio do produto (RF16). \\
 Rastreabilidade & Trilha imutável de concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições (RF07, RNF06). \\
 Registros do servidor & Falhas de sincronização não registram dado bancário. \\
 \bottomrule
@@ -545,6 +553,7 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Arquivos no navegador & \small Upload ao servidor & \small Menos dado sensível no servidor e nenhum arquivo armazenado. \\
 \small Confirmação na Quitanda além do banco & \small Confiar só na autorização do banco & \small A pessoa vê, no próprio Quitanda, o que será lido, por quanto tempo e para quê, e pode recusar antes de qualquer importação. \\
 \small Apagamento no vencimento ligado por padrão & \small Apagar só a pedido & \small Minimização por padrão; quem prefere manter o histórico desliga em Ajustes. \\
+\small Recuperação por link de uso único & \small Perguntas de segurança & \small Perguntas costumam ter respostas fáceis de descobrir; o link expira em 30 minutos, vale uma vez e prova o acesso à caixa de e-mail, e a redefinição encerra as sessões abertas. \\
 \small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
 \small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
@@ -593,7 +602,7 @@ Adaptador de banco & Baixa & Implementa só as operações de banco que a API us
 \toprule
 \cab{Ambiente} & \cab{Como roda} \\
 \midrule
-Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://quitanda.2-31-209-244.sslip.io}. \\
+Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://quitanda.2-31-209-244.sslip.io}. O produto tem domínio próprio registrado, no qual a demonstração passará a ser servida. \\
 Migração em andamento & Nova infraestrutura com reforço da proteção dos dados armazenados (cifragem em repouso) e redundância de backups fora do servidor. \\
 Desenvolvimento & Ambiente local com banco emulado. \\
 Demonstração local & Mesmo modo demonstração, com banco separado e só instituições fictícias. \\
@@ -613,7 +622,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 63 testes: 62 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 65 testes: 64 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -655,7 +664,7 @@ R04 & Proteção de dados em repouso e redundância de backups antes de dados re
 \end{tabularx}
 \end{table}
 
-\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Verificação de e-mail e recuperação de senha por e-mail ainda não estão disponíveis. Desempenho e custo em carga real ainda serão medidos.
+\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Desempenho e custo em carga real ainda serão medidos.
 
 % ===========================================================================
 \section{Roteiro de demonstração}
@@ -774,6 +783,17 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
   {Network: \texttt{POST /api/account/delete} com status 200; o login seguinte retorna 401.}
   {Conta de teste descartável.}
 
+\casoqa{QA-14}{Recuperar o acesso}
+  {Conta de teste com e-mail real acessível; sessão aberta em outro navegador.}
+  {\item Na tela de entrada, clicar em \emph{Esqueci minha senha} e informar o e-mail da conta.
+   \item Repetir com um e-mail sem cadastro.
+   \item Abrir o link recebido, preencher \emph{Nova senha} e \emph{Repita a nova senha} e clicar em \emph{Salvar nova senha}.
+   \item Abrir o mesmo link de novo.
+   \item Voltar ao outro navegador e recarregar a página.}
+  {Nos dois pedidos aparece a mesma mensagem (``Se houver uma conta com esse e-mail, enviamos um link\ldots''). A nova senha funciona; o link reaberto informa que expirou ou já foi usado; a sessão do outro navegador é encerrada.}
+  {Network: \texttt{POST /api/auth/forgot-password} com status 200 nos dois casos; \texttt{POST /api/auth/reset-password} com status 200 e, no segundo uso, 400.}
+  {Conta de teste descartável.}
+
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L{1.5cm}Ycc@{}}
@@ -793,6 +813,7 @@ QA-10 & Histórico de acessos & $\square$ & $\square$ \\
 QA-11 & Desconectar e apagar os dados & $\square$ & $\square$ \\
 QA-12 & Recusar o compartilhamento & $\square$ & $\square$ \\
 QA-13 & Excluir a conta & $\square$ & $\square$ \\
+QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -806,7 +827,6 @@ QA-13 & Excluir a conta & $\square$ & $\square$ \\
   \item Concluir a migração de infraestrutura, com reforço da proteção dos dados armazenados e redundância de backups.
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
-  \item Oferecer verificação de e-mail e recuperação de acesso por e-mail.
   \item Levar a experiência ao celular em duas etapas: primeiro, tornar o Quitanda instalável como aplicativo web progressivo (PWA), com ícone na tela inicial do celular e do computador e abertura em tela cheia, reaproveitando o mesmo código e sem depender das lojas; depois da validação com usuários, publicar nas lojas de aplicativos (Android e iOS) empacotando o mesmo código, considerando as exigências de revisão das lojas para aplicativos financeiros.
   \item Formalizar a proteção jurídica do produto: registrar o programa de computador no INPI (Lei n\textsuperscript{o} 9.609/1998), como prova de autoria e anterioridade do Quitanda; publicar termos de uso, com vedação de engenharia reversa, e política de privacidade conforme a LGPD, informando o compartilhamento de dados com o agregador Open Finance (Pluggy) e com o gateway de pagamento, as finalidades do tratamento e os direitos do titular.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
