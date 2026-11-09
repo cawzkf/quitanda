@@ -217,6 +217,18 @@ function CardDetail({
             </div>
           </dl>
         </header>
+        {own && (
+          <div className="card-detail-tools">
+            <Button variant="ghost" onPress={onEdit}>
+              <Pencil size={14} />
+              Editar cartão
+            </Button>
+            <Button variant="ghost" onPress={onRemove}>
+              <Trash2 size={14} />
+              Excluir cartão
+            </Button>
+          </div>
+        )}
         {card.debt > 0 && card.monthly_rate > 0 && (
           <p className="card-rate-alert">
             <CircleAlert size={18} />
@@ -366,18 +378,6 @@ function CardDetail({
           </Button>
         )}
       </footer>
-      {own && (
-        <div className="card-detail-tools">
-          <Button variant="ghost" onPress={onEdit}>
-            <Pencil size={14} />
-            Editar cartão
-          </Button>
-          <Button variant="ghost" onPress={onRemove}>
-            <Trash2 size={14} />
-            Excluir cartão
-          </Button>
-        </div>
-      )}
       {confirm && (
         <Modal title={`Já parcelou no app do ${card.name}?`} onClose={() => setConfirm(false)}>
           <p className="muted mb-5">
