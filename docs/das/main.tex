@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.8}
+\versao{Versão 1.9}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -102,9 +102,56 @@ RF05: revogação a qualquer momento & Atende. Desconectar revoga o consentiment
 RF06: expiração com descarte & Atende. Vencido, o consentimento bloqueia novas consultas e, com a preferência ligada por padrão, os dados importados daquela conexão são apagados automaticamente (RF05). \\
 RF07: painel de consentimentos & Atende. Instituição, concessão, validade, escopo e situação em Ajustes (RF04). \\
 RF10 e RNF06: trilha de auditoria imutável & Atende. A trilha só aceita inserção; o próprio banco de dados recusa alteração e exclusão de registros (RF07). \\
-RNF01: cifragem em repouso & Em implantação, junto com a migração de infraestrutura (Seção~\ref{sec:ambientes}). \\
+RF01: sessão em JWT de curta duração & Substituída por sessão opaca e revogável, que vence após 12 horas sem uso e nunca passa de 7 dias (RNF02 e Seção~\ref{sec:decisoes}). \\
+RNF01: cifragem em repouso (AES-256) e TLS 1.3 & TLS 1.3 atende, com versões antigas recusadas. A cifragem em repouso fica para o volume do servidor, com chave fora dele, na migração de infraestrutura (Seção~\ref{sec:guia}). \\
+RNF03: OAuth2 com PKCE & Executado pelo agregador junto à instituição; passa a ser do Quitanda na participação direta (Seção~\ref{sec:guia}). \\
+RNF08: até 500 ms (p95) & Atende: cerca de 300 ms medidos na instância publicada (RNF10). \\
 Instituição detentora simulada & Substituída por instituições reais via agregador, e por instituições fictícias da Pluggy na demonstração. \\
 Além do Prisma & Plano de quitação, faturas e parcelas, contas a pagar, Desejos, Nossa banca e passkeys. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ===========================================================================
+\subsection{Aderência ao guia do projeto}
+\label{sec:guia}
+
+O guia da disciplina lista quatro temas: Sandbox Regulatório, Open Finance, DREX e tokenização de ativos. Conforme a orientação de seguir o tema apresentado no seminário, o Quitanda aprofunda o Open Finance; DREX e tokenização ficam fora do escopo, e o Sandbox Regulatório aparece como caminho de autorização do produto.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}R{4.6cm}Y@{}}
+\toprule
+\cab{Item do guia} & \cab{Como o Quitanda trata} \\
+\midrule
+Open Finance & Pilar desenvolvido, em modo de leitura, com instituições reais via agregador. \\
+Consentimento claro, específico e com prazo & Atende. Escopo e validade registrados e exibidos no painel de consentimentos (RF04). \\
+Autenticação na instituição detentora & Atende. A pessoa autoriza no ambiente do banco; o Quitanda não recebe a senha bancária (RF02). \\
+Confirmação final explícita & Atende. A tela Confirmar compartilhamento antecede qualquer importação (RF03). \\
+LGPD e privacidade por design & Atende. Minimização, apagamento no vencimento, exclusão de conta e trilha imutável (Seção~\ref{sec:lgpd}). \\
+APIs REST em JSON com autenticação moderna & Atende. API própria com sessão revogável e passkeys; OAuth2 no perímetro do agregador. \\
+Criptografia em trânsito & Atende. HTTPS com TLS 1.3; TLS 1.1 e anteriores recusados. \\
+Criptografia em repouso & Parcial. Senhas com scrypt e apenas o hash de tokens de sessão e de e-mail; cifragem do volume prevista na migração de infraestrutura. \\
+Desempenho do gateway & Atende. Cerca de 300 ms no percentil 95 (RNF10). \\
+Sandbox Regulatório & Ambiente Sandbox do agregador para testes; o Sandbox Regulatório do Banco Central é a via para operar como participante (tabela a seguir). \\
+DREX, tokenização e DLT & Fora do escopo, conforme o tema do seminário. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A participação direta no Open Finance, como instituição receptora de dados, é a etapa seguinte ao agregador. Nela, responsabilidades que hoje são do agregador passam ao Quitanda:
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}R{3.2cm}L{4.6cm}Y@{}}
+\toprule
+\cab{Item} & \cab{Hoje, via agregador} & \cab{Participação direta} \\
+\midrule
+OAuth2 com PKCE & Executado pelo agregador & Implementado pelo Quitanda no perfil de segurança FAPI do Open Finance Brasil \\
+JWT & Não usado; sessão opaca e revogável & Mensagens assinadas (JWS) e tokens de acesso emitidos pelas instituições \\
+mTLS e certificados & Não se aplica & Certificados ICP-Brasil registrados no diretório de participantes \\
+Cifragem em repouso & Minimização e hash de segredos & Volume cifrado e tokens de consentimento cifrados, com chave em serviço de gerência de chaves \\
+Sandbox Regulatório & Sandbox do agregador & Pedido de autorização ao Banco Central como instituição receptora \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -294,7 +341,7 @@ RF16 & A pessoa deve confirmar o e-mail por link enviado na criação da conta, 
 \cab{ID} & \cab{Categoria} & \cab{Descrição} \\
 \midrule
 RNF01 & Segurança & HTTPS em todo o tráfego. Reforço da proteção dos dados armazenados (cifragem em repouso) em implantação na migração de infraestrutura. \\
-RNF02 & Segurança & Senha com scrypt e salt aleatório, nos parâmetros recomendados pela OWASP; sessão em cookie \texttt{HttpOnly} e \texttt{SameSite=Lax}, com apenas o hash do token no banco. \\
+RNF02 & Segurança & Senha com scrypt e salt aleatório, nos parâmetros recomendados pela OWASP; sessão em cookie \texttt{HttpOnly} e \texttt{SameSite=Lax}, com apenas o hash do token no banco, encerrada após 12 horas sem uso e limitada a 7 dias desde o login. \\
 RNF03 & Segurança & Credenciais do agregador somente no servidor; o navegador recebe apenas um token curto de conexão. \\
 RNF04 & Segurança & Alterações aceitas só da própria origem; tamanho de requisição limitado; limites de tentativa por origem, e-mail e usuário. \\
 RNF05 & Privacidade & Minimização: sem senha bancária, cartão só com os quatro últimos dígitos, arquivos lidos no navegador e não armazenados. \\
@@ -302,6 +349,7 @@ RNF06 & Conformidade & Trilha de auditoria imutável, protegida no próprio banc
 RNF07 & Disponibilidade & Contêiner com verificação de saúde e reinício automático; sincronização tudo ou nada, sem gravação parcial. \\
 RNF08 & Custo e usabilidade & Executa num servidor pequeno; navegação adaptada ao celular, login por biometria e tema claro, escuro ou do sistema, escolhido já na tela de entrada. \\
 RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, interface ou banco; o mesmo código de API roda em servidor próprio e, como alternativa, no Cloudflare. \\
+RNF10 & Desempenho & Respostas da API em até 500 ms no percentil 95, sem contar o tempo do agregador. Medido na instância publicada: cerca de 300 ms em 20 requisições, descontado o estabelecimento da conexão. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -555,6 +603,8 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Apagamento no vencimento ligado por padrão & \small Apagar só a pedido & \small Minimização por padrão; quem prefere manter o histórico desliga em Ajustes. \\
 \small Recuperação por link de uso único & \small Perguntas de segurança & \small Perguntas costumam ter respostas fáceis de descobrir; o link expira em 30 minutos, vale uma vez e prova o acesso à caixa de e-mail, e a redefinição encerra as sessões abertas. \\
 \small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
+\small Sessão opaca e revogável, 12 horas sem uso e teto de 7 dias & \small JWT de curta duração & \small Um token aleatório com hash no banco pode ser encerrado na hora (saída, troca de senha, exclusão de conta); um JWT vale até expirar. O prazo curto sem uso limita o risco de um aparelho esquecido aberto. \\
+\small Cifragem em repouso no volume, com chave externa & \small Cifrar campos com chave no mesmo servidor & \small Com a chave no mesmo servidor, quem acessa o servidor acessa a chave; cifrar campos ainda impediria buscas e deduplicação. A proteção efetiva vem com o volume cifrado e a chave em serviço próprio, previstos na migração e na participação direta. \\
 \small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
@@ -622,7 +672,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 65 testes: 64 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 69 testes: 68 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -824,7 +874,8 @@ QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
 
 \begin{enumerate}[leftmargin=1.6em]
   \item Iniciar o piloto fechado (Fase 0) e seguir os portões do plano de evolução (Seção~\ref{sec:evolucao}).
-  \item Concluir a migração de infraestrutura, com reforço da proteção dos dados armazenados e redundância de backups.
+  \item Concluir a migração de infraestrutura, com volume cifrado, chave em serviço de gerência de chaves e redundância de backups cifrados fora do servidor.
+  \item Preparar a participação direta no Open Finance como instituição receptora, assumindo OAuth2 com PKCE no perfil FAPI, mTLS e certificados do diretório (Seção~\ref{sec:guia}).
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
   \item Levar a experiência ao celular em duas etapas: primeiro, tornar o Quitanda instalável como aplicativo web progressivo (PWA), com ícone na tela inicial do celular e do computador e abertura em tela cheia, reaproveitando o mesmo código e sem depender das lojas; depois da validação com usuários, publicar nas lojas de aplicativos (Android e iOS) empacotando o mesmo código, considerando as exigências de revisão das lojas para aplicativos financeiros.
@@ -845,6 +896,8 @@ QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
   \item SERASA. \emph{Opções de aplicativo para controle financeiro.} \url{https://www.serasa.com.br/score/blog/opcoes-de-aplicativo-para-controle-financeiro/}. Consultado em 09/11/2026.
   \item CARVALHO, T. \emph{E os aplicativos de finanças que...} \url{https://tiagocarvalhos.substack.com/p/e-os-aplicativos-de-financas-que}. Consultado em 09/11/2026.
   \item PLUGGY. \emph{Documentação da API}: autenticação, Connect, itens, contas, transações por cursor e webhooks. \url{https://docs.pluggy.ai}.
+  \item BRASIL. \emph{Resolução CMN n\textsuperscript{o} 4.865, de 26 de outubro de 2020}, e \emph{Resolução BCB n\textsuperscript{o} 29, de 26 de outubro de 2020.} Ambiente controlado de testes para inovações financeiras e de pagamento (Sandbox Regulatório).
+  \item OPEN FINANCE BRASIL. \emph{Perfil de segurança do Open Finance Brasil} (FAPI). \url{https://openfinancebrasil.atlassian.net/wiki/spaces/OF}.
   \item W3C. \emph{Web Authentication: An API for accessing Public Key Credentials.}
   \item OWASP. \emph{Password Storage Cheat Sheet}, perfil scrypt.
   \item CLOUDFLARE. \emph{Workers}, \emph{D1} e \emph{Workers Secrets}. \url{https://developers.cloudflare.com}.
