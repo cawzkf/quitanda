@@ -1,0 +1,118 @@
+@startuml
+!pragma layout smetana
+!include prisma-skin.iuml
+hide circle
+hide methods
+
+package "Identidade e acesso" {
+  class users {
+    id
+    {field} email (único)
+    name
+    {field} password_hash (scrypt)
+  }
+  class sessions {
+    token_hash
+    expires_at
+  }
+  class passkeys {
+    {field} id (credencial)
+    public_key
+    counter
+  }
+}
+
+package "Bancas" {
+  class spaces {
+    id
+    name
+  }
+  class members {
+    {field} role (owner, member)
+  }
+  class invites {
+    token_hash
+    expires_at
+  }
+}
+
+package "Registros financeiros" {
+  class entries {
+    {field} kind (income, expense)
+    category
+    {field} amount (centavos)
+    date
+    {field} space_id (NULL = Minha banca)
+    installment
+    bank_pending
+  }
+  class bills {
+    amount
+    due_date
+    paid_entry_id
+  }
+  class cards {
+    credit_limit
+    debt
+    monthly_rate
+    {field} bill_schedule (JSON)
+  }
+  class wishes {
+    price
+    installments
+    target_date
+    simulate
+  }
+  class merchant_categories {
+    merchant
+    category
+  }
+}
+
+package "Open Finance" {
+  class bank_connections {
+    {field} item_id (Pluggy, único)
+    status
+    consent_granted_at
+    consent_expires_at
+    {field} products (escopo)
+    data_purged_at
+  }
+  class audit_events {
+    {field} action (connect, sync, revoke,
+    {field}   expire, purge, denied)
+    institution
+    scope
+    {field} result (ok, error, denied)
+    created_at
+    {field} somente inserção
+  }
+  class bank_accounts {
+    provider_account_id
+    {field} type (BANK, CREDIT)
+    balance
+    number_masked
+  }
+}
+
+users "1" -- "*" sessions
+users "1" -- "*" passkeys
+users "1" -- "0..1" members
+spaces "1" -- "1..*" members
+spaces "1" -- "*" invites
+users "1" -- "*" entries
+spaces "0..1" -- "*" entries
+users "1" -- "*" bills
+users "1" -- "*" cards
+users "1" -- "*" wishes
+users "1" -- "*" merchant_categories
+bills "0..1" -- "0..1" entries : pago por
+cards "0..1" -- "*" entries
+wishes "*" -- "0..1" cards
+users "1" -- "*" bank_connections
+bank_connections "1" -- "*" bank_accounts
+bank_connections "0..1" -- "*" audit_events
+users "1" -- "*" audit_events
+bank_accounts "0..1" -- "0..1" cards
+bank_accounts "0..1" -- "*" entries : origem
+@enduml

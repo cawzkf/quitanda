@@ -1,0 +1,30 @@
+@startuml
+!include prisma-skin.iuml
+autonumber "0."
+hide footbox
+
+participant "Cliente\n(app)" as SPA
+participant "Plataforma\nQuitanda" as API
+participant "Widget\nPluggy Connect" as WID
+participant "API Pluggy" as PLG
+participant "Instituição\nfinanceira" as BANCO
+participant "Base de conexões\ne auditoria" as DB
+
+SPA -> API : solicita conexão (Ajustes, Conectar banco)
+API -> PLG : troca client id e secret por API key
+API -> PLG : POST /connect_token (clientUserId = login)
+PLG --> API : token curto de conexão
+API --> SPA : token e conectores permitidos
+SPA -> WID : abre o widget com o token
+WID -> BANCO : redirecionamento para consentimento
+BANCO -> BANCO : titular autoriza no app do banco
+BANCO --> PLG : dados liberados em modo de leitura
+WID --> SPA : retorno com item.id
+SPA -> API : POST /api/banking/connections
+API -> PLG : GET /items/{id}
+API -> API : confere dono do item e ambiente
+API -> DB : grava conexão e registra "conexão concedida"
+API -> API : primeira sincronização (validade e escopo do consentimento)
+API -> DB : registra a consulta na trilha de auditoria
+API --> SPA : exibe contas, saldo, cartão e painel de consentimento
+@enduml

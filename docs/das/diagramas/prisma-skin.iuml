@@ -1,0 +1,107 @@
+' Visual dos diagramas do template Prisma: marrom #6E2E1F, verde #2E5E4E, externo #BF836A.
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+skinparam roundcorner 4
+skinparam ArrowColor #787878
+skinparam ArrowThickness 0.8
+skinparam ArrowFontColor #787878
+skinparam ArrowFontSize 10
+skinparam componentStyle rectangle
+skinparam hyperlinkUnderline false
+hide stereotype
+
+skinparam rectangle {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+  BorderThickness 0.6
+}
+skinparam rectangle<<dominio>> {
+  BackgroundColor #EAEFED
+  BorderColor #2E5E4E
+}
+skinparam rectangle<<externo>> {
+  BackgroundColor #F7F0ED
+  BorderColor #BF836A
+}
+skinparam component {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+  BorderThickness 0.6
+}
+skinparam component<<dominio>> {
+  BackgroundColor #EAEFED
+  BorderColor #2E5E4E
+}
+skinparam component<<externo>> {
+  BackgroundColor #F7F0ED
+  BorderColor #BF836A
+}
+skinparam database {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #CCB6B1
+  FontStyle bold
+  FontColor #6E2E1F
+}
+skinparam node<<externo>> {
+  BackgroundColor #F7F0ED
+  BorderColor #BF836A
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #CCB6B1
+  FontColor #6E2E1F
+  FontStyle bold
+}
+skinparam actor {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+}
+skinparam note {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F4F1EE
+  ParticipantBorderColor #6E2E1F
+  ParticipantBorderThickness 0.6
+  ActorBackgroundColor #F4F1EE
+  ActorBorderColor #6E2E1F
+  LifeLineBorderColor #787878
+  LifeLineBackgroundColor #FFFFFF
+  GroupBorderColor #CCB6B1
+  GroupBackgroundColor #F4F1EE
+  GroupHeaderFontColor #6E2E1F
+  MessageAlignment left
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #6E2E1F
+  BorderThickness 0.6
+  HeaderBackgroundColor #F4F1EE
+  AttributeFontSize 11
+}
+skinparam state {
+  BackgroundColor #EAEFED
+  BorderColor #2E5E4E
+  StartColor #6E2E1F
+  EndColor #6E2E1F
+}
+skinparam state<<erro>> {
+  BackgroundColor #F7F0ED
+  BorderColor #BF836A
+}
+skinparam activity {
+  BackgroundColor #F4F1EE
+  BorderColor #6E2E1F
+  DiamondBackgroundColor #EAEFED
+  DiamondBorderColor #2E5E4E
+  StartColor #6E2E1F
+  EndColor #6E2E1F
+}

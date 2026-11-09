@@ -1,0 +1,28 @@
+@startuml
+!pragma layout smetana
+!include prisma-skin.iuml
+hide empty description
+
+state "ASSOCIADA" as ASSOC
+state "ATUALIZADA\n(UPDATED)" as UPD
+state "ERRO\n(sem SUCCESS)" as ERR <<erro>>
+state "PENDENTE NO\nPROVEDOR" as PEND <<erro>>
+state "DESATUALIZADA\n(OUTDATED)" as OUT <<erro>>
+state "EXPIRADA\n(EXPIRED)" as EXP <<erro>>
+state "DESCONECTADA" as DISC
+state "DADOS\nAPAGADOS" as PURG <<erro>>
+
+[*] -right-> ASSOC : item validado
+ASSOC -right-> UPD : sincroniza
+UPD -down-> ERR : execução falhou
+UPD -down-> PEND : item em outro status
+UPD -right-> OUT : item some no provedor
+UPD -up-> EXP : validade vencida\n(não consulta o banco)
+ERR -up-> UPD : reconectar e sincronizar
+PEND -up-> UPD : reconectar e sincronizar
+EXP --> UPD : reconectar renova\no consentimento
+UPD --> DISC : titular desconecta\n(de qualquer estado)
+DISC --> PURG : apagar dados\n(opcional)
+DISC --> [*]
+PURG --> [*]
+@enduml

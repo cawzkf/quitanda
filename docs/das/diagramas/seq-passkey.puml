@@ -1,0 +1,23 @@
+@startuml
+!include prisma-skin.iuml
+autonumber "0."
+hide footbox
+
+participant "Cliente\n(app)" as SPA
+participant "Autenticador\ndo aparelho" as AUT
+participant "Plataforma\nQuitanda" as API
+participant "Base de\nsessões" as DB
+
+SPA -> API : POST /api/passkeys/login/options
+API -> API : exige endereço com nome (IP é recusado)
+API -> DB : grava desafio de uso único (5 min)
+API --> SPA : opções e challengeId
+SPA -> AUT : pede assinatura do desafio
+AUT -> AUT : titular confirma com digital, rosto ou PIN
+AUT --> SPA : resposta assinada (chave privada não sai do aparelho)
+SPA -> API : POST /api/passkeys/login/verify
+API -> DB : consome o desafio e lê a chave pública
+API -> API : verifica assinatura, origem e domínio
+API -> DB : atualiza contador e cria sessão (hash do token, 14 dias)
+API --> SPA : 200 e cookie HttpOnly
+@enduml

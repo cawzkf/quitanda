@@ -1,0 +1,15 @@
+\texttt{0001\_initial} & tabelas \texttt{users}, \texttt{sessions}, \texttt{spaces}, \texttt{members}, \texttt{invites}, \texttt{entries}, \texttt{bills}, \texttt{cards}, \texttt{card\_payments}, \texttt{settings}, \texttt{messages}, \texttt{rate\_limits} \\
+\texttt{0002\_payment\_idempotency} & colunas \texttt{card\_payments.request\_key} \\
+\texttt{0003\_spending\_limits} & tabelas \texttt{category\_limits}; colunas \texttt{entries.card\_id} \\
+\texttt{0004\_import\_identity} & colunas \texttt{entries.import\_subject}, \texttt{entries.import\_identity} \\
+\texttt{0005\_banking} & tabelas \texttt{bank\_connections}, \texttt{bank\_accounts}; colunas \texttt{entries.bank\_account\_id}, \texttt{entries.bank\_transaction\_id}, \texttt{entries.bank\_active}, \texttt{settings.manual\_opening\_balance} \\
+\texttt{0006\_bank\_account\_activity} & colunas \texttt{bank\_accounts.active} \\
+\texttt{0007\_bank\_attempt\_rotation} & colunas \texttt{bank\_connections.last\_attempt\_at} \\
+\texttt{0008\_bank\_webhook\_events} & tabelas \texttt{bank\_webhook\_events} \\
+\texttt{0009\_bank\_cards} & colunas \texttt{cards.bank\_account\_id} \\
+\texttt{0010\_card\_bill\_schedule} & colunas \texttt{cards.bill\_schedule} \\
+\texttt{0011\_pending\_and\_merchants} & tabelas \texttt{merchant\_categories}; colunas \texttt{entries.bank\_pending} \\
+\texttt{0012\_wishes} & tabelas \texttt{wishes} \\
+\texttt{0013\_entry\_installment} & colunas \texttt{entries.installment} \\
+\texttt{0014\_passkeys} & tabelas \texttt{passkeys}, \texttt{webauthn\_challenges} \\
+\texttt{0015\_consent\_audit} & tabelas \texttt{audit\_events}; colunas \texttt{bank\_connections.consent\_granted\_at}, \texttt{bank\_connections.consent\_expires\_at}, \texttt{bank\_connections.products}, \texttt{bank\_connections.data\_purged\_at} \\

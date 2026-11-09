@@ -20,6 +20,17 @@ npm run dev
 
 Use Node.js 24 compatível com Vite e PDF.js. O ambiente validado usa Node 24.11.0. O lockfile registra as dependências usadas.
 
+Para entrar com biometria (passkeys), abra por http://localhost:5173/. Navegadores não aceitam passkeys em endereço IP, como 127.0.0.1.
+
+### Modo demonstração
+
+```powershell
+cd app
+npm run demo
+```
+
+Abre http://localhost:5174/ com banco local próprio (`app/.wrangler/demo/`), sem os dados da instância normal. Só os bancos fictícios da Pluggy aparecem em **Conectar banco** (Pluggy Bank, usuário `user-ok`, senha `password-ok`), e uma faixa avisa que é demonstração. Pode rodar junto com `npm run dev`. Num servidor, o mesmo comportamento exige `QUITANDA_DEMO=true` no ambiente e `VITE_QUITANDA_DEMO=1` no build.
+
 ## Primeiro uso do casal
 
 1. Clique em **Criar conta**, informe seu nome, e-mail e uma senha com pelo menos 12 caracteres.
@@ -33,17 +44,18 @@ O saldo e os lançamentos pessoais não são somados automaticamente ao espaço 
 
 ## Funcionalidades implementadas
 
-- Cadastro, login, logout, alteração de nome e senha; sessões persistidas no servidor.
+- Cadastro, login, logout, alteração de nome e senha; sessões persistidas no servidor. Entrada por biometria do aparelho (passkeys/WebAuthn), ativada em **Ajustes → Privacidade e segurança**.
 - Visão geral com saldo, limite diário estimado, contas abertas e andamento da quitação.
 - Gastos agrupados por dia, com busca por descrição/valor, filtros por mês/categoria/cartão/autor, edição, exclusão e exportação CSV. Receitas ficam disponíveis em Mais opções.
 - Limites por categoria, mês e banca, com alertas e edição. Lançamentos do banco conectado chegam com a categoria informada pelo banco; as sugestões por descrição dependem de aceitação explícita.
-- Contas a pagar com edição, exclusão, histórico e confirmação de pagamento.
-- Cartões com identificação parcial, limite, saldo devedor, taxa mensal, edição e registro de pagamentos.
+- Contas a pagar com edição, exclusão, histórico e confirmação de pagamento. O formulário se preenche pela linha digitável colada ou pelo PDF do boleto (lido no navegador). Com o banco conectado, a conta é marcada como paga quando o débito de mesmo valor aparece perto do vencimento.
+- Cartões com identificação parcial, limite, saldo devedor, taxa mensal, edição e registro de pagamentos. Cartões do banco conectado mostram a fatura atual, as próximas faturas em gráfico, os itens de cada uma e o limite livre depois de pagar.
+- Desejos: compras planejadas com preço, forma de pagamento e data. A tela indica se cabe no limite do cartão e na sobra prevista, qual mês fica mais apertado, e pode incluir a compra na projeção.
 - Simulação de quitação por maiores taxas ou menores dívidas, com gráfico e tabela mensal.
 - Projeção de saldo por três ou seis meses, baseada nas premissas informadas.
 - Convites de uso único, válidos por sete dias, para compartilhar a banca.
 - Importação com prévia, seleção de linhas e revisão de tipos/categorias.
-- Open Finance com Pluggy Connect: consentimento do titular, conexões pessoais, saldos e sincronização de lançamentos de contas bancárias; ativação depende das credenciais e do contrato Pluggy.
+- Open Finance com Pluggy Connect: consentimento do titular, conexões pessoais, saldos e sincronização de conta corrente e cartão de crédito (faturas, parcelas, compras pendentes e categorias); ativação depende das credenciais e do contrato Pluggy.
 - Tema claro/escuro/sistema, busca de telas e navegação adaptada ao celular.
 - Assistente de consultas com histórico privado por login. Responde com regras determinísticas, sem IA generativa.
 - Exportação JSON dos dados da banca selecionada.
@@ -60,7 +72,7 @@ O arquivo original é processado no navegador. Somente as linhas confirmadas sã
 
 A identificação considera data, tipo original, valor, descrição normalizada e o número da ocorrência entre linhas iguais. Assim, duas compras iguais presentes no arquivo continuam sendo duas compras. Sem identificador bancário único, transações indistinguíveis de contas diferentes e mudanças feitas pelo banco no conteúdo exigem revisão; não é uma conciliação bancária universal. Duplicações criadas antes desta correção não são excluídas automaticamente.
 
-Pagamentos de fatura importados entram como despesas de **Dívidas**. Eles não atualizam automaticamente o saldo devedor de um cartão. Depois de importar um pagamento, use **Editar cartão** para informar o saldo devedor atualizado; não registre a mesma despesa de novo em **Registrar pagamento**.
+Pagamentos de fatura importados entram como despesas de **Dívidas**. Num cartão cadastrado à mão, eles não atualizam o saldo devedor: depois de importar um pagamento, use **Editar cartão** para informar o saldo devedor atualizado e não registre a mesma despesa de novo em **Registrar pagamento**. Cartões do banco conectado têm o saldo devedor atualizado pela sincronização.
 
 ## Regras dos números
 
@@ -68,8 +80,8 @@ Pagamentos de fatura importados entram como despesas de **Dívidas**. Eles não 
 - Saldo = saldo inicial + receitas recebidas − despesas registradas até hoje.
 - Com contas bancárias conectadas, o saldo usa o disponível informado pelo banco, mais o saldo inicial manual separado e os lançamentos manuais não associados ao banco. O saldo inicial antigo e os lançamentos bancários não são somados novamente ao saldo atual recebido.
 - Receita mensal prevista serve para projeções; não antecipa receitas no saldo disponível. O saldo inicial precisa corresponder ao início dos registros importados.
-- Orçamento de gastos exclui despesas da categoria Dívidas, que têm reserva separada.
-- Reserva de dívidas desconta pagamentos de Dívidas já registrados no mês.
+- Orçamento de gastos exclui despesas da categoria Dívidas, que têm reserva separada, a categoria Investimentos e as parcelas de cartão a partir da 2ª, que já fazem parte da dívida do cartão.
+- Reserva de dívidas desconta pagamentos de Dívidas já registrados no mês. Se todos os cartões com dívida são do banco conectado e a fatura aberta vence num mês seguinte, a reserva não é cobrada no mês atual.
 - Limite diário respeita o saldo após reservas, o orçamento restante e os dias restantes do mês.
 - Pagar uma conta gera um gasto e remove sua reserva na mesma transação.
 - Pagamento de cartão reduz a dívida e gera um gasto; repetir a mesma solicitação não registra outro pagamento.
@@ -98,7 +110,7 @@ A visão geral e os assets foram consultados no Figma. Depois que a integração
 
 A integração bancária requer `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` no servidor. Sem essas credenciais, a interface informa a configuração pendente e mantém a importação manual disponível. `PLUGGY_SANDBOX` usa testes sintéticos por padrão; bancos reais exigem habilitação no contrato e consentimento do titular. Consulte [configuração, segurança e limites de Open Finance](docs/open-finance.md).
 
-A sincronização importa contas `BANK`, em BRL, com transações realizadas (`POSTED`), numa janela de até 120 dias e com limite de 500 registros por sincronização. Cartões conectados são metadados informativos; não criam cartões ou dívidas automaticamente no plano. Saldos devedores e taxas dos cartões do plano continuam sendo informados manualmente.
+A sincronização importa conta corrente e cartão de crédito em BRL, numa janela de até 120 dias e com limite de 500 registros por sincronização. O cartão conectado vira um cartão do plano, com limite e saldo devedor vindos do banco; a taxa mensal continua informada manualmente. Boletos registrados no CPF (DDA) e pagamentos agendados não chegam pelo Open Finance. Detalhes em [Open Finance](docs/open-finance.md).
 
 IA generativa, envio/verificação de e-mail e recuperação de senha por e-mail ainda não estão implementados. O endpoint de estado carrega só os lançamentos do mês selecionado; o saldo é somado no banco sobre todo o histórico, e a busca global e a prévia de importação consultam endpoints próprios.
 

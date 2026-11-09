@@ -1,0 +1,28 @@
+@startuml
+!include prisma-skin.iuml
+autonumber "0."
+hide footbox
+
+participant "Gatilho\n(botão, timer\nou webhook)" as G
+participant "Serviço\nbancário" as SVC
+participant "API Pluggy" as PLG
+participant "Base de\nlançamentos" as DB
+
+G -> SVC : sincroniza a conexão
+SVC -> DB : trava a conexão por até 5 minutos
+SVC -> PLG : GET item (dono, status, validade e escopo)
+SVC -> DB : grava data de concessão, validade e escopo
+alt consentimento vencido
+  SVC -> DB : marca EXPIRED e registra "vencimento" sem consultar o banco
+else consentimento válido
+  SVC -> PLG : GET contas (até 12)
+  SVC -> PLG : GET /v2/transactions por conta, 120 dias, todas as páginas
+  SVC -> SVC : cartão: fatura aberta, faturas futuras, parcelas e pendentes
+  SVC -> SVC : categoria: memória do estabelecimento, depois a do provedor
+  SVC -> DB : lote atômico: contas, cartão e lançamentos
+  SVC -> DB : débito de mesmo valor até 15 dias do vencimento marca a conta paga
+  SVC -> DB : registra a consulta na trilha (resultado, sem valores)
+end
+SVC -> DB : libera a trava
+SVC --> G : importados, atualizados e contas pagas
+@enduml

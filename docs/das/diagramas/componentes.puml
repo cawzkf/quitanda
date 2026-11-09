@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+!include prisma-skin.iuml
+
+rectangle "<b>Aplicação web (React)</b>\ntelas • painel de consentimentos\nhistórico de acessos" as SPA
+rectangle "<b>Leitores no navegador</b>\nCSV • PDF.js • boleto" as LEIT
+rectangle "<b>API Quitanda</b>\norigem • sessão • banca" as IDX
+rectangle "<b>Rotas</b>\nauth • passkeys • spaces • ledger\nspending • banking • chat" as ROT
+rectangle "<b>Serviço bancário</b>\nsincronização • expiração\nrevogação • conta paga" as SVC
+rectangle "<b>Trilha de auditoria</b>\nsomente inserção" as AUD
+rectangle "<b>Domínio compartilhado</b>\nfinance • boleto • merchant" <<dominio>> as DOM
+rectangle "<b>Cliente Pluggy</b>\nAPI key só no servidor" as PCL
+rectangle "<b>SQLite</b>\n(D1 na alternativa)" as DB
+rectangle "<b>Adaptador Node</b>\nservidor • migrações\nbackup • timer" as NODE
+rectangle "<b>API Pluggy</b>\nagregador Open Finance" <<externo>> as PLG
+rectangle "<b>Instituição financeira</b>\nconsentimento no app do banco" <<externo>> as BANCO
+
+SPA -down-> IDX : HTTPS • cookie de sessão
+LEIT .right.> DOM : usa
+SPA -right-> LEIT
+IDX -down-> ROT
+ROT -down-> SVC
+ROT -right-> DOM : usa
+SVC -right-> DOM : usa
+SVC -down-> PCL
+SVC -down-> AUD : registra
+ROT -down-> AUD : registra
+AUD -left-> DB
+PCL -right-> PLG : HTTPS • REST/JSON
+PLG -up-> BANCO : Open Finance
+ROT -left-> DB
+SVC -left-> DB
+NODE -down-> DB : implementa a API do D1
+NODE -right-> IDX : executa a API
+SPA .[#BF836A].> BANCO : redirecionamento de consentimento
+@enduml

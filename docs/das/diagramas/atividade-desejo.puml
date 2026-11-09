@@ -1,0 +1,23 @@
+@startuml
+!include prisma-skin.iuml
+
+start
+:Cadastrar desejo: preço, parcelas, taxa, cartão e mês alvo;
+:Calcular a parcela: tabela Price com taxa, divisão simples sem taxa;
+if (Desejo usa cartão com limite?) then (sim)
+  :Limite livre = limite do cartão menos a dívida;
+else (não)
+endif
+:Projetar o saldo mês a mês com e sem as parcelas do desejo;
+:Achar o menor saldo a partir do mês alvo;
+if (Falta limite ou o menor saldo fica negativo?) then (sim)
+  #F7F0ED:Não cabe ainda;
+else (não)
+  if (Menor saldo abaixo de R$ 200?) then (sim)
+    :Cabe, mas aperta;
+  else (não)
+    #EAEFED:Cabe;
+  endif
+endif
+stop
+@enduml
