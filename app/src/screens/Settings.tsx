@@ -10,7 +10,6 @@ import { download } from '../lib/money'
 import { AsyncForm, Field } from '../components/ui/Forms'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
-import { BudgetForm } from '../components/FinancialForms'
 import { ImportForm } from '../components/ImportForm'
 import { BankConnections } from '../components/BankConnections'
 import { PasskeySettings } from '../components/PasskeySettings'
@@ -20,9 +19,7 @@ export default function Settings() {
   const { session, data, refreshSession, logout, mutate, notify } = useApp()
   const { banca } = useBanca()
   const [theme, setTheme] = useState<ThemePreference>(readTheme)
-  const [dialog, setDialog] = useState<
-    'profile' | 'password' | 'budget' | 'import' | 'delete' | null
-  >(null)
+  const [dialog, setDialog] = useState<'profile' | 'password' | 'import' | 'delete' | null>(null)
   const navigate = useNavigate()
   return (
     <>
@@ -141,12 +138,14 @@ export default function Settings() {
                 Editar
               </button>
             </div>
-            <div className="settings-account-actions">
-              <Button variant="ghost" onPress={() => setDialog('budget')}>
-                Ajustar orçamento
-              </Button>
-              <Button
-                onPress={async () => {
+            <div className="settings-row">
+              <div>
+                <strong>Sair da conta</strong>
+                <small>Encerra a sessão neste aparelho.</small>
+              </div>
+              <button
+                className="settings-text-action"
+                onClick={async () => {
                   try {
                     await logout()
                     navigate('/')
@@ -155,8 +154,8 @@ export default function Settings() {
                   }
                 }}
               >
-                Sair da conta
-              </Button>
+                Sair
+              </button>
             </div>
             {!session!.user.email_verified && (
               <div className="settings-row">
@@ -193,7 +192,6 @@ export default function Settings() {
           </section>
         </div>
       </div>
-      {dialog === 'budget' && <BudgetForm onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportForm onClose={() => setDialog(null)} />}
       {dialog === 'profile' && (
         <Modal title="Sua conta" onClose={() => setDialog(null)}>
