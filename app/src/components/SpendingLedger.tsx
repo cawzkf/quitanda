@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import type { Entry } from '../../shared/types'
+import { Tag } from 'lucide-react'
+import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components'
+import { categories, type Entry } from '../../shared/types'
 import { useApp } from '../state/useApp'
 import {
   categoryLabel,
@@ -143,6 +145,30 @@ export function SpendingLedger({
                 {item.kind === 'expense' ? '- ' : '+ '}
                 {money(item.amount)}
               </strong>
+              {own && !selecting && (
+                <MenuTrigger>
+                  <AriaButton
+                    className="spending-row-action"
+                    aria-label={`Mudar categoria de ${item.description}`}
+                    isDisabled={busy === item.id}
+                  >
+                    <Tag size={15} aria-hidden="true" />
+                  </AriaButton>
+                  <Popover className="spending-popover" placement="bottom end">
+                    <Menu
+                      aria-label={`Categoria de ${item.description}`}
+                      onAction={(key) => void changeCategory(item, String(key))}
+                    >
+                      {categories.map((category) => (
+                        <MenuItem id={category} key={category}>
+                          {categoryLabel(category)}
+                          {item.category === category ? ' ✓' : ''}
+                        </MenuItem>
+                      ))}
+                    </Menu>
+                  </Popover>
+                </MenuTrigger>
+              )}
             </li>
           )
         })}
