@@ -104,7 +104,7 @@ test('prévia de nova exportação marca os antigos e seleciona somente os novos
   await page.context().addCookies((await api.storageState()).cookies)
   await page.goto('/#/gastos?importar=1')
   const csv = `data;descricao;valor;categoria;tipo\n${today};Mercado da praça;-50,00;Outros;gasto\n${today};Mercado da praça;-50,00;Outros;gasto\n${today};Internet;-50,00;Outros;gasto\n`
-  await page.getByLabel('Arquivo do extrato').setInputFiles({
+  await page.getByLabel('Arquivos do extrato').setInputFiles({
     name: 'nova-exportacao.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(csv, 'utf8'),

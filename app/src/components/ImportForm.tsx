@@ -10,6 +10,23 @@ import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { FormError } from './ui/Forms'
 
+const MAX_FILES = 12
+const BATCH = 500
+
+/** Reads one statement locally; the file hash keeps source keys distinct across files. */
+async function readFile(file: File, signal: AbortSignal) {
+  const parsed = /\.pdf$/i.test(file.name)
+    ? await (await import('../lib/import/pdf')).readPdfStatement(file, signal)
+    : parseCsv(await file.text())
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+  return identifyImportRows(parsed).map((row) => ({
+    ...row,
+    sourceKey: `${hash}:${row.sourceKey}`,
+  }))
+}
+
 export function ImportForm({ onClose }: { onClose: () => void }) {
   const { mutate, notify, query } = useApp()
   const { banca } = useBanca()
@@ -29,7 +46,7 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
   const selectedCount = available.filter((index) => selected.has(index)).length
   const activeRead = useRef<AbortController | null>(null)
   useEffect(() => () => activeRead.current?.abort(), [])
-  const read = async (file?: File) => {
+  const read = async (files: File[]) => {
     activeRead.current?.abort()
     const request = new AbortController()
     activeRead.current = request
@@ -37,31 +54,40 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
     setRows([])
     setSelected(new Set())
     setFilename('')
-    if (!file) return
-    const isPdf = /\.pdf$/i.test(file.name)
-    if (!isPdf && !/\.csv$/i.test(file.name)) {
-      setError('Escolha um extrato PDF do Nubank ou um arquivo CSV.')
+    if (!files.length) return
+    if (files.length > MAX_FILES) {
+      setError(`Escolha até ${MAX_FILES} arquivos por vez.`)
       return
     }
-    if (file.size > (isPdf ? 5_000_000 : 512_000)) {
-      setError(isPdf ? 'Use um PDF com até 5 MB e 30 páginas.' : 'Use um CSV com até 500 KB.')
-      return
+    for (const file of files) {
+      const isPdf = /\.pdf$/i.test(file.name)
+      if (!isPdf && !/\.csv$/i.test(file.name)) {
+        setError(`${file.name}: escolha um extrato PDF do Nubank ou um arquivo CSV.`)
+        return
+      }
+      if (file.size > (isPdf ? 5_000_000 : 512_000)) {
+        setError(
+          `${file.name}: ${isPdf ? 'use um PDF com até 5 MB e 30 páginas.' : 'use um CSV com até 500 KB.'}`,
+        )
+        return
+      }
     }
     setReading(true)
     try {
-      const parsed = isPdf
-        ? await (await import('../lib/import/pdf')).readPdfStatement(file, request.signal)
-        : parseCsv(await file.text())
-      const hash = [
-        ...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
-      ]
-        .map((byte) => byte.toString(16).padStart(2, '0'))
-        .join('')
-      if (request.signal.aborted) return
-      const identified = identifyImportRows(parsed).map((row) => ({
-        ...row,
-        sourceKey: `${hash}:${row.sourceKey}`,
-      }))
+      const seen = new Set<string>()
+      const identified: ImportEntry[] = []
+      for (const file of files) {
+        const fileRows = await readFile(file, request.signal).catch((error: Error) => {
+          throw new Error(files.length > 1 ? `${file.name}: ${error.message}` : error.message)
+        })
+        if (request.signal.aborted) return
+        for (const row of fileRows) {
+          const identity = importIdentity(row, row.occurrence ?? 1)
+          if (seen.has(identity)) continue
+          seen.add(identity)
+          identified.push(row)
+        }
+      }
       const dates = identified.map((row) => row.date).sort()
       const imported = new Set(
         dates.length
@@ -77,11 +103,15 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
       setSelected(
         new Set(
           identified.flatMap((row, index) =>
-            imported.has(importIdentity(row, row.occurrence)) ? [] : [index],
+            imported.has(importIdentity(row, row.occurrence ?? 1)) ? [] : [index],
           ),
         ),
       )
-      setFilename(file.name)
+      setFilename(
+        files.length === 1
+          ? files[0].name
+          : `${files.length} arquivos: ${files.map((file) => file.name).join(', ')}`,
+      )
     } catch (error) {
       if (!request.signal.aborted) setError((error as Error).message)
     } finally {
@@ -96,9 +126,15 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setError('')
     try {
-      const result = await mutate<{ imported: number; total: number }>('/import', 'POST', {
-        entries: rows.filter((_, index) => selected.has(index) && !duplicates.has(index)),
-      })
+      const entries = rows.filter((_, index) => selected.has(index) && !duplicates.has(index))
+      const result = { imported: 0, total: 0 }
+      for (let start = 0; start < entries.length; start += BATCH) {
+        const batch = await mutate<{ imported: number; total: number }>('/import', 'POST', {
+          entries: entries.slice(start, start + BATCH),
+        })
+        result.imported += batch.imported
+        result.total += batch.total
+      }
       notify(
         `${result.imported} lançamento(s) importado(s). ${result.total - result.imported} já estavam importados.`,
       )
@@ -133,15 +169,18 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
           <strong>
             {reading
               ? 'Lendo e conferindo o extrato…'
-              : filename || 'Escolha seu extrato PDF ou CSV'}
+              : filename || 'Escolha um ou mais extratos PDF ou CSV'}
           </strong>
-          <span>PDF Nubank: até 5 MB · CSV: até 500 KB · 500 lançamentos</span>
+          <span>
+            PDF Nubank: até 5 MB · CSV: até 500 KB e 500 lançamentos · até {MAX_FILES} arquivos
+          </span>
           <input
             type="file"
-            aria-label="Arquivo do extrato"
+            multiple
+            aria-label="Arquivos do extrato"
             accept=".csv,text/csv,.pdf,application/pdf"
             disabled={busy}
-            onChange={(event) => void read(event.target.files?.[0])}
+            onChange={(event) => void read([...(event.target.files ?? [])])}
           />
         </label>
         {reading && (

@@ -360,7 +360,7 @@ test('PDF opcional: prévia local do extrato, sem salvar lançamentos', async ({
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'Importar extrato', exact: true }).click()
-  await page.getByLabel('Arquivo do extrato').setInputFiles(fixture!)
+  await page.getByLabel('Arquivos do extrato').setInputFiles(fixture!)
   await expect(page.getByRole('button', { name: /Importar \d+ lançamento/ })).toBeEnabled({
     timeout: 30000,
   })
