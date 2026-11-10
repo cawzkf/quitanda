@@ -187,6 +187,38 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       .run()
     return json({ ok: true })
   }
+  const shareMatch = path.match(/^\/api\/entries\/([^/]+)\/share$/)
+  if (shareMatch && method === 'POST') {
+    const space = session.space
+    if (!space) throw new HttpError(409, 'Crie ou entre em uma banca compartilhada primeiro.')
+    const entry = await owned(db, 'entries', shareMatch[1], user.id)
+    if (entry.space_id) throw new HttpError(409, 'Este lançamento já está na Nossa banca.')
+    const copy = await db
+      .prepare(
+        'SELECT id FROM entries WHERE owner_id=? AND space_id=? AND kind=? AND description=? AND amount=? AND date=?',
+      )
+      .bind(user.id, space.id, entry.kind, entry.description, entry.amount, entry.date)
+      .first()
+    if (copy) throw new HttpError(409, 'Este lançamento já foi lançado na Nossa banca.')
+    const entryId = id()
+    await db
+      .prepare(
+        'INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date,installment) VALUES (?,?,?,?,?,?,?,?,?)',
+      )
+      .bind(
+        entryId,
+        user.id,
+        space.id,
+        entry.kind,
+        entry.description,
+        entry.category,
+        entry.amount,
+        entry.date,
+        entry.installment ?? null,
+      )
+      .run()
+    return json({ id: entryId }, 201)
+  }
   if (path === '/api/import' && method === 'POST') {
     scopeInfo(session, scope, true)
     const body = await readBody(request)

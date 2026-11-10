@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { Tag } from 'lucide-react'
-import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components'
+import {
+  Button as AriaButton,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Popover,
+  Separator,
+} from 'react-aria-components'
 import { categories, type Entry } from '../../shared/types'
 import { useApp } from '../state/useApp'
 import {
@@ -14,6 +21,8 @@ import {
 import { money } from '../lib/money'
 import { laterInstallment, ownMoney } from '../../shared/finance'
 import { CategoryIcon } from './CategoryIcon'
+
+const SHARE = '__share'
 
 export function SpendingLedger({
   entries,
@@ -38,6 +47,17 @@ export function SpendingLedger({
       !ownMoney(entry)
     )
       totals.set(entry.category, (totals.get(entry.category) ?? 0) + entry.amount)
+  const share = async (entry: Entry) => {
+    setBusy(entry.id)
+    try {
+      await mutate(`/entries/${entry.id}/share`, 'POST', {})
+      notify(`${entry.description} lançado também na Nossa banca.`)
+    } catch (error) {
+      notify((error as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
   const changeCategory = async (entry: Entry, category: string) => {
     setBusy(entry.id)
     try {
@@ -157,7 +177,9 @@ export function SpendingLedger({
                   <Popover className="spending-popover" placement="bottom end">
                     <Menu
                       aria-label={`Categoria de ${item.description}`}
-                      onAction={(key) => void changeCategory(item, String(key))}
+                      onAction={(key) =>
+                        key === SHARE ? void share(item) : void changeCategory(item, String(key))
+                      }
                     >
                       {categories.map((category) => (
                         <MenuItem id={category} key={category}>
@@ -165,6 +187,10 @@ export function SpendingLedger({
                           {item.category === category ? ' ✓' : ''}
                         </MenuItem>
                       ))}
+                      {session!.space && !item.space_id && <Separator />}
+                      {session!.space && !item.space_id && (
+                        <MenuItem id={SHARE}>Lançar também na Nossa banca</MenuItem>
+                      )}
                     </Menu>
                   </Popover>
                 </MenuTrigger>
