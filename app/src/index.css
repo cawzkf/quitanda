@@ -2283,3 +2283,6 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+[role='dialog']:focus-visible {
+  outline: none;
+}
