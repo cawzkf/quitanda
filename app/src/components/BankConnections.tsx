@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Building2, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Building2, MailWarning, RefreshCw, ShieldCheck } from 'lucide-react'
 import { api } from '../lib/api'
 import {
   bankIsSyncing,
@@ -19,6 +19,8 @@ import { BankConnectModal } from './BankConnectModal'
 import { Button } from './ui/Button'
 import { Modal } from './ui/Modal'
 import './banking.css'
+
+const isDemo = import.meta.env.VITE_QUITANDA_DEMO === '1'
 
 /** Consent panel row: when it was granted, until when it is valid and which data it covers. */
 function ConsentDetails({ connection }: { connection: BankConnection }) {
@@ -66,7 +68,7 @@ function ConsentDetails({ connection }: { connection: BankConnection }) {
 }
 
 export function BankConnections({ onImport }: { onImport: () => void }) {
-  const { data, reload, notify } = useApp()
+  const { data, session, reload, notify } = useApp()
   const [params, setParams] = useSearchParams()
   const [status, setStatus] = useState<BankingStatus | null>(null)
   const [connections, setConnections] = useState<BankConnection[]>([])
@@ -242,6 +244,31 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
               A integração com a Pluggy precisa ser ativada pela administração da Quitanda. Enquanto
               isso, importe um extrato ou cadastre seus dados manualmente.
             </p>
+          </div>
+        </div>
+      )}
+      {status?.configured && !isDemo && session && !session.user.email_verified && (
+        <div className="bank-setup-message">
+          <MailWarning size={20} aria-hidden="true" />
+          <div>
+            <strong>Confirme seu e-mail para conectar seu banco real</strong>
+            <p>
+              Enviamos um link para {session.user.email}. Até confirmar, só aparecem instituições
+              de teste.
+            </p>
+            <button
+              className="settings-text-action"
+              onClick={async () => {
+                try {
+                  await api('/auth/resend-verification', 'POST', {})
+                  notify(`Enviamos um link de confirmação para ${session.user.email}.`)
+                } catch (error) {
+                  notify((error as Error).message)
+                }
+              }}
+            >
+              Reenviar link
+            </button>
           </div>
         </div>
       )}
