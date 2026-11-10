@@ -175,7 +175,33 @@ function WishCard({
           </p>
           <small>Comprar em {dayLabel(wish.target_date)}</small>
         </div>
-        <span className="wish-status">{statusLabel[verdict.status]}</span>
+        <div className="wish-badges">
+          <span className="wish-status">{statusLabel[verdict.status]}</span>
+          {own && session!.space && !wish.space_id && (
+            <button
+              className="wish-visibility"
+              disabled={busy}
+              onClick={run(toggleHidden)}
+              aria-pressed={!wish.hidden}
+              title={
+                wish.hidden
+                  ? 'Só você vê. Toque para mostrar na Nossa banca.'
+                  : 'Aparece na Nossa banca. Toque para esconder.'
+              }
+              aria-label={
+                wish.hidden
+                  ? `Mostrar ${wish.name} na Nossa banca`
+                  : `Esconder ${wish.name} da Nossa banca`
+              }
+            >
+              {wish.hidden ? (
+                <EyeOff size={14} aria-hidden="true" />
+              ) : (
+                <Eye size={14} aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
       </header>
       <ul className="wish-checks">
         {verdict.limit && (
@@ -232,20 +258,6 @@ function WishCard({
             <Button variant="primary" onPress={run(onBought)} isDisabled={busy}>
               Comprei
             </Button>
-            {session!.space && !wish.space_id && (
-              <Button
-                variant="ghost"
-                onPress={run(toggleHidden)}
-                isDisabled={busy}
-                aria-label={
-                  wish.hidden
-                    ? `Mostrar ${wish.name} na Nossa banca`
-                    : `Esconder ${wish.name} da Nossa banca`
-                }
-              >
-                {wish.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-              </Button>
-            )}
             <Button variant="ghost" onPress={onEdit} aria-label={`Editar ${wish.name}`}>
               <Pencil size={14} />
             </Button>

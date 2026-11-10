@@ -1900,3 +1900,22 @@ button.card-payment-choice,
   padding: 0;
   font-size: 12px;
 }
+.wish-badges {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.wish-visibility {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+}
+.wish-visibility[aria-pressed='true'] {
+  color: var(--text-green);
+  background: var(--brand-green-soft);
+}
