@@ -176,7 +176,6 @@ function WishCard({
           <small>Comprar em {dayLabel(wish.target_date)}</small>
         </div>
         <div className="wish-badges">
-          <span className="wish-status">{statusLabel[verdict.status]}</span>
           {own && session!.space && !wish.space_id && (
             <button
               className="wish-visibility"
@@ -201,6 +200,7 @@ function WishCard({
               )}
             </button>
           )}
+          <span className="wish-status">{statusLabel[verdict.status]}</span>
         </div>
       </header>
       <ul className="wish-checks">
