@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, Pencil, ShoppingBag, Trash2 } from 'lucide-react'
+import { ExternalLink, Eye, EyeOff, Pencil, ShoppingBag, Trash2 } from 'lucide-react'
 import type { Wish } from '../../shared/types'
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
@@ -134,8 +134,18 @@ function WishCard({
   onToggle: () => Promise<void>
   onBought: () => Promise<void>
 }) {
-  const { data, session } = useApp()
+  const { data, session, mutate, notify } = useApp()
   const [busy, setBusy] = useState(false)
+  const toggleHidden = async () => {
+    try {
+      await mutate(`/wishes/${wish.id}/hidden`, 'PATCH', { hidden: !wish.hidden })
+      notify(
+        wish.hidden ? `${wish.name} aparece na Nossa banca.` : `${wish.name} fica só com você.`,
+      )
+    } catch (error) {
+      notify((error as Error).message)
+    }
+  }
   const verdict = evaluateWish(data!, wish)
   const card = data!.cards.find((item) => item.id === wish.card_id)
   const own = wish.owner_id === session!.user.id
@@ -222,6 +232,20 @@ function WishCard({
             <Button variant="primary" onPress={run(onBought)} isDisabled={busy}>
               Comprei
             </Button>
+            {session!.space && !wish.space_id && (
+              <Button
+                variant="ghost"
+                onPress={run(toggleHidden)}
+                isDisabled={busy}
+                aria-label={
+                  wish.hidden
+                    ? `Mostrar ${wish.name} na Nossa banca`
+                    : `Esconder ${wish.name} da Nossa banca`
+                }
+              >
+                {wish.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+              </Button>
+            )}
             <Button variant="ghost" onPress={onEdit} aria-label={`Editar ${wish.name}`}>
               <Pencil size={14} />
             </Button>

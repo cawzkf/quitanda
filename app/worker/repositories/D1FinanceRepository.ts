@@ -45,7 +45,7 @@ export class D1FinanceRepository implements FinanceReader {
         .bind(info.value),
       this.db
         .prepare(
-          `SELECT r.*,u.name AS owner_name FROM wishes r JOIN users u ON u.id=r.owner_id WHERE ${info.ownWhere} AND r.bought_at IS NULL ORDER BY r.target_date,r.created_at`,
+          `SELECT r.*,u.name AS owner_name FROM wishes r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bought_at IS NULL ORDER BY r.target_date,r.created_at`,
         )
         .bind(info.value),
     ])

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { useApp } from '../state/useApp'
 
-/** Settings switch: show my personal banca, except wishes and items with the eye closed, in the shared one. */
+/** Settings switch: show my personal banca in the shared one, except wishes with the eye closed. */
 export function SharePersonal() {
   const { session, refreshSession, reload, notify } = useApp()
   const me = session!.members.find((member) => member.id === session!.user.id)
@@ -13,8 +13,8 @@ export function SharePersonal() {
       <div>
         <strong>Mostrar minha banca na Nossa banca</strong>
         <small>
-          Lançamentos, contas, cartões e saldo do banco aparecem para quem participa. Desejos nunca.
-          Itens com o olho fechado ficam só com você.
+          Lançamentos, contas, cartões, saldo do banco e desejos aparecem para quem participa.
+          Desejos com o olho fechado ficam só com você.
         </small>
       </div>
       <button
@@ -32,7 +32,7 @@ export function SharePersonal() {
             notify(
               enabled
                 ? 'Sua banca deixou de aparecer na Nossa banca.'
-                : 'Sua banca agora aparece na Nossa banca, sem os desejos.',
+                : 'Sua banca agora aparece na Nossa banca.',
             )
           } catch (error) {
             notify((error as Error).message)

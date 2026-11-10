@@ -1,0 +1,2 @@
+ALTER TABLE wishes ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+UPDATE wishes SET hidden=1 WHERE space_id IS NULL;

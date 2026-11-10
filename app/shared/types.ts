@@ -87,6 +87,8 @@ export type Wish = {
   id: string
   owner_id: string
   space_id: string | null
+  /** 1 keeps a personal wish out of the shared banca even when the owner shows it. */
+  hidden?: number
   owner_name: string
   name: string
   price: number

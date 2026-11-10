@@ -187,18 +187,6 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       .run()
     return json({ ok: true })
   }
-  const hiddenMatch = path.match(/^\/api\/entries\/([^/]+)\/hidden$/)
-  if (hiddenMatch && method === 'PATCH') {
-    const entry = await owned(db, 'entries', hiddenMatch[1], user.id)
-    if (entry.space_id) throw new HttpError(409, 'Este lançamento já é da Nossa banca.')
-    const body = await readBody(request)
-    if (typeof body.hidden !== 'boolean') throw new HttpError(400, 'Informe se o item fica oculto.')
-    await db
-      .prepare('UPDATE entries SET hidden=? WHERE id=? AND owner_id=?')
-      .bind(body.hidden ? 1 : 0, hiddenMatch[1], user.id)
-      .run()
-    return json({ ok: true })
-  }
   if (path === '/api/import' && method === 'POST') {
     scopeInfo(session, scope, true)
     const body = await readBody(request)
@@ -283,6 +271,19 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       .bind(wishId, user.id, info.spaceId, ...(await wishFields(context, body)))
       .run()
     return json({ id: wishId }, 201)
+  }
+  const wishHidden = path.match(/^\/api\/wishes\/([^/]+)\/hidden$/)
+  if (wishHidden && method === 'PATCH') {
+    const wish = await owned(db, 'wishes', wishHidden[1], user.id)
+    if (wish.space_id) throw new HttpError(409, 'Este desejo já é da Nossa banca.')
+    const body = await readBody(request)
+    if (typeof body.hidden !== 'boolean')
+      throw new HttpError(400, 'Informe se o desejo fica oculto.')
+    await db
+      .prepare('UPDATE wishes SET hidden=? WHERE id=? AND owner_id=?')
+      .bind(body.hidden ? 1 : 0, wishHidden[1], user.id)
+      .run()
+    return json({ ok: true })
   }
   const wishMatch = path.match(/^\/api\/wishes\/([^/]+)(\/bought)?$/)
   if (wishMatch) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff, Tag } from 'lucide-react'
+import { Tag } from 'lucide-react'
 import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components'
 import { categories, type Entry } from '../../shared/types'
 import { useApp } from '../state/useApp'
@@ -38,21 +38,6 @@ export function SpendingLedger({
       !ownMoney(entry)
     )
       totals.set(entry.category, (totals.get(entry.category) ?? 0) + entry.amount)
-  const toggleHidden = async (entry: Entry) => {
-    setBusy(entry.id)
-    try {
-      await mutate(`/entries/${entry.id}/hidden`, 'PATCH', { hidden: !entry.hidden })
-      notify(
-        entry.hidden
-          ? `${entry.description} volta a aparecer na Nossa banca.`
-          : `${entry.description} não aparece mais na Nossa banca.`,
-      )
-    } catch (error) {
-      notify((error as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }
   const changeCategory = async (entry: Entry, category: string) => {
     setBusy(entry.id)
     try {
@@ -160,26 +145,6 @@ export function SpendingLedger({
                 {item.kind === 'expense' ? '- ' : '+ '}
                 {money(item.amount)}
               </strong>
-              {own && !selecting && session!.space && !item.space_id && (
-                <button
-                  className="spending-row-action"
-                  aria-label={
-                    item.hidden
-                      ? `Mostrar ${item.description} na Nossa banca`
-                      : `Esconder ${item.description} da Nossa banca`
-                  }
-                  title={item.hidden ? 'Escondido da Nossa banca' : 'Visível na Nossa banca'}
-                  aria-pressed={!!item.hidden}
-                  disabled={busy === item.id}
-                  onClick={() => void toggleHidden(item)}
-                >
-                  {item.hidden ? (
-                    <EyeOff size={15} aria-hidden="true" />
-                  ) : (
-                    <Eye size={15} aria-hidden="true" />
-                  )}
-                </button>
-              )}
               {own && !selecting && (
                 <MenuTrigger>
                   <AriaButton

@@ -970,26 +970,25 @@ test('estado: carrega só o mês e o saldo por SQL bate com o cálculo sobre tod
   assert.deepEqual(fromSql, fromHistory)
 })
 
-test('Nossa banca: mostra a banca pessoal de quem escolheu, sem desejos nem itens com o olho fechado', async (t) => {
+test('Nossa banca: mostra a banca pessoal de quem escolheu, menos desejos com o olho fechado', async (t) => {
   // Arrange
   const { sqlite, db } = database()
   t.after(() => sqlite.close())
   const { scopeInfo } = await import('../worker/scope.ts')
   sqlite.exec("UPDATE members SET share_personal=1 WHERE user_id='alice'")
-  const rows: [string, string, string | null, number][] = [
-    ['alice-visible', 'alice', null, 0],
-    ['alice-hidden', 'alice', null, 1],
-    ['bob-private', 'bob', null, 0],
-    ['shared', 'bob', 'home', 0],
+  const rows: [string, string, string | null][] = [
+    ['alice-personal', 'alice', null],
+    ['bob-private', 'bob', null],
+    ['shared', 'bob', 'home'],
   ]
-  for (const [id, owner, space, hidden] of rows)
+  for (const [id, owner, space] of rows)
     sqlite
       .prepare(
-        "INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date,hidden) VALUES (?,?,?,'expense','Teste','Outros',100,'2026-10-10',?)",
+        "INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date) VALUES (?,?,?,'expense','Teste','Outros',100,'2026-10-10')",
       )
-      .run(id, owner, space, hidden)
+      .run(id, owner, space)
   sqlite.exec(
-    "INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,target_date) VALUES ('ps5','alice',NULL,'PS5',350000,1,0,'2026-11-25')",
+    "INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,target_date,hidden) VALUES ('ps5','alice',NULL,'PS5',350000,1,0,'2026-11-25',1),('bike','alice',NULL,'Bike',90000,1,0,'2026-12-01',0)",
   )
   const session = {
     user: { id: 'bob', name: 'Bob', email: 'bob@test.invalid' },
@@ -1005,6 +1004,9 @@ test('Nossa banca: mostra a banca pessoal de quem escolheu, sem desejos nem iten
   )
 
   // Assert
-  assert.deepEqual(shared.entries.map((entry) => entry.id).sort(), ['alice-visible', 'shared'])
-  assert.deepEqual(shared.wishes, [])
+  assert.deepEqual(shared.entries.map((entry) => entry.id).sort(), ['alice-personal', 'shared'])
+  assert.deepEqual(
+    shared.wishes.map((wish) => wish.id),
+    ['bike'],
+  )
 })
