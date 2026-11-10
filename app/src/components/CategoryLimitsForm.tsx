@@ -7,7 +7,7 @@ import { AsyncForm, Field } from './ui/Forms'
 export function CategoryLimitsForm({ onClose }: { onClose: () => void }) {
   const { data, month, mutate, notify } = useApp()
   return (
-    <Modal title="Limites do mês" onClose={onClose}>
+    <Modal title="Limites do mês" onClose={onClose} wide>
       <AsyncForm
         submitLabel="Salvar limites"
         onCancel={onClose}
@@ -23,7 +23,7 @@ export function CategoryLimitsForm({ onClose }: { onClose: () => void }) {
         }}
       >
         <p className="muted">{monthLabel(month)} · Deixe em branco para não definir um limite.</p>
-        <div className="form-grid">
+        <div className="form-grid limits-grid">
           {limitCategories.map((category) => {
             const limit = data!.categoryLimits.find((limit) => limit.category === category)
             return (
