@@ -73,7 +73,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
           <span>Ajustes</span>
         </NavLink>
         <div className="sidebar-account">
-          <AccountMenu onSearch={onSearch}>
+          <AccountMenu>
             <span className="avatar">{initials}</span>
             <span>
               <strong>
