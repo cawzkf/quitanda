@@ -16,6 +16,19 @@ import './prototype-mobile.css'
 import './prototype-entry.css'
 
 applyTheme(readTheme())
+
+/** A tab left open across a deploy asks for chunks that no longer exist; reload once to get the new build. */
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const last = Number(sessionStorage.getItem('quitanda-reloaded-at') ?? 0)
+    if (Date.now() - last < 10_000) return
+    sessionStorage.setItem('quitanda-reloaded-at', String(Date.now()))
+  } catch {
+    return
+  }
+  event.preventDefault()
+  window.location.reload()
+})
 /** Money fields fill from the right like a bank app (5 → 0,05 → 0,52), with thousands dots; the default zero stays gray until edited. */
 const isMoney = (target: EventTarget | null): target is HTMLInputElement =>
   target instanceof HTMLInputElement && target.inputMode === 'decimal'
