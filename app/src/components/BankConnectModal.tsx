@@ -7,6 +7,10 @@ import { Button } from './ui/Button'
 import { Modal } from './ui/Modal'
 import './banking.css'
 
+const MEU_PLUGGY_ID = 200
+const MEU_PLUGGY_IN_USE =
+  'O MeuPluggy não foi conectado. Ele já pode estar conectado em outro lugar, como outra conta da Quitanda ou outro ambiente. Desconecte lá e tente de novo.'
+
 type Widget = ComponentType<ComponentProps<typeof PluggyConnect>>
 type ConsentPreview = {
   institution: string
@@ -35,6 +39,9 @@ export function BankConnectModal({
   const saving = useRef(false)
   /** Set once the widget hands over an authorized item; its own close event must not cancel the flow. */
   const handedOff = useRef(false)
+  /** MeuPluggy consent sent but no item created yet: Pluggy rejects it when it is already linked elsewhere. */
+  const meuPluggyPending = useRef(false)
+  const selected = useRef<number | null>(null)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -184,13 +191,24 @@ export function BankConnectModal({
         connectorIds={token.connectorIds}
         language="pt"
         theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}
+        onEvent={(payload) => {
+          if (payload.event === 'SELECTED_INSTITUTION')
+            selected.current = payload.connector?.id ?? null
+          if (payload.event === 'SUBMITTED_CONSENT')
+            meuPluggyPending.current = selected.current === MEU_PLUGGY_ID
+          if ('item' in payload) meuPluggyPending.current = false
+        }}
         onSuccess={({ item }) => authorized(item.id)}
         onError={async ({ data }) => {
           if (data?.item?.id) {
             await authorized(data.item.id)
           } else if (alive.current) {
             setWidget(null)
-            setError('A conexão não foi concluída. Tente novamente ou escolha outro banco.')
+            setError(
+              meuPluggyPending.current
+                ? MEU_PLUGGY_IN_USE
+                : 'A conexão não foi concluída. Tente novamente ou escolha outro banco.',
+            )
           }
         }}
         onLoadError={() => {
@@ -202,7 +220,14 @@ export function BankConnectModal({
           }
         }}
         onClose={() => {
-          if (!saving.current && !handedOff.current && alive.current) onClose()
+          if (saving.current || handedOff.current || !alive.current) return
+          if (meuPluggyPending.current) {
+            meuPluggyPending.current = false
+            setWidget(null)
+            setError(MEU_PLUGGY_IN_USE)
+            return
+          }
+          onClose()
         }}
       />
     )
