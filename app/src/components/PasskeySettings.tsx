@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Fingerprint, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { passkeyAddress, passkeysSupported, registerPasskey, type Passkey } from '../lib/passkeys'
+import {
+  localPasskeys,
+  passkeyAddress,
+  passkeysSupported,
+  registerPasskey,
+  type Passkey,
+} from '../lib/passkeys'
 import { useApp } from '../state/useApp'
 
 const day = (iso: string) =>
@@ -20,6 +26,8 @@ export function PasskeySettings() {
   useEffect(load, [load])
   const supported = passkeysSupported()
   const address = passkeyAddress()
+  const mine = localPasskeys()
+  const active = passkeys?.some((passkey) => mine.includes(passkey.id))
   return (
     <>
       <div className="settings-row">
@@ -34,7 +42,9 @@ export function PasskeySettings() {
           </small>
         </div>
         {supported &&
-          (address ? (
+          (active ? (
+            <span className="settings-status">Ativa neste aparelho</span>
+          ) : address ? (
             <a className="settings-text-action" href={address}>
               Abrir por localhost
             </a>
@@ -62,7 +72,10 @@ export function PasskeySettings() {
       {passkeys?.map((passkey) => (
         <div className="settings-row passkey-row" key={passkey.id}>
           <div>
-            <strong>{passkey.name}</strong>
+            <strong>
+              {passkey.name}
+              {mine.includes(passkey.id) ? ' (este aparelho)' : ''}
+            </strong>
             <small>
               Ativada em {day(passkey.created_at)}
               {passkey.last_used_at ? ` · último uso em ${day(passkey.last_used_at)}` : ''}

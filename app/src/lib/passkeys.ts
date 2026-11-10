@@ -25,6 +25,24 @@ function friendly(error: unknown): never {
   throw error
 }
 
+const LOCAL_KEY = 'quitanda-passkeys'
+
+/** Credential ids used on this browser; the server cannot tell which passkey belongs to which device. */
+export function localPasskeys(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+function rememberPasskey(id: string) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([...new Set([...localPasskeys(), id])]))
+  } catch {
+    /* storage unavailable: the settings row just keeps offering activation */
+  }
+}
+
 export async function signInWithPasskey() {
   const { options, challengeId } = await api<{
     options: PublicKeyCredentialRequestOptionsJSON
@@ -32,6 +50,7 @@ export async function signInWithPasskey() {
   }>('/passkeys/login/options', 'POST', {})
   const response = await startAuthentication({ optionsJSON: options }).catch(friendly)
   await api('/passkeys/login/verify', 'POST', { challengeId, response })
+  rememberPasskey(response.id)
 }
 
 export async function registerPasskey() {
@@ -41,4 +60,5 @@ export async function registerPasskey() {
   }>('/passkeys/register/options', 'POST', {})
   const response = await startRegistration({ optionsJSON: options }).catch(friendly)
   await api('/passkeys/register/verify', 'POST', { challengeId, response })
+  rememberPasskey(response.id)
 }
