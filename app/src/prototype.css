@@ -585,6 +585,46 @@
   .route-inicio .tips-table {
     display: none;
   }
+  .route-inicio .overview-bills {
+    container: bills / size;
+  }
+  .route-inicio .bills-empty {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+  @container bills (max-height: 300px) {
+    .bills-empty {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-content: center;
+      column-gap: 12px;
+      text-align: left;
+      padding: 4px 0;
+    }
+    .bills-empty .empty-icon {
+      grid-row: span 2;
+      margin: 0;
+    }
+    .bills-empty p {
+      margin: 2px 0 0;
+      max-width: none;
+    }
+    .bills-empty > button {
+      display: none;
+    }
+  }
+  @container bills (max-height: 150px) {
+    .bills-empty p {
+      display: none;
+    }
+    .bills-empty .empty-icon {
+      grid-row: auto;
+      width: 30px;
+      height: 30px;
+    }
+  }
 }
 .wish-grid {
   display: grid;
