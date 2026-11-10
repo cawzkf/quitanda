@@ -5,7 +5,7 @@ import { scopeInfo } from '../scope'
 import { owned } from '../resource'
 import { merchantKey } from '../../shared/merchant'
 
-/** A card is a display association; recording an expense does not pay its debt. */
+/** A card is a display association; recording an expense does not pay its debt. Own personal cards are valid in the shared banca too. */
 export async function entryCard(
   context: AuthorizedContext,
   body: Body,
@@ -21,8 +21,10 @@ export async function entryCard(
     : context.info.ownWhere
   const subject = entry ? entry.space_id || entry.owner_id : context.info.value
   const card = await context.db
-    .prepare(`SELECT r.id FROM cards r WHERE r.id=? AND ${where}`)
-    .bind(body.card_id, subject)
+    .prepare(
+      `SELECT r.id FROM cards r WHERE r.id=? AND ((${where}) OR (r.owner_id=? AND r.space_id IS NULL))`,
+    )
+    .bind(body.card_id, subject, context.user.id)
     .first()
   if (!card) throw new HttpError(400, 'O cartão não pertence a esta banca.')
   return body.card_id
