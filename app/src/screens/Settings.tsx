@@ -14,6 +14,7 @@ import { ImportForm } from '../components/ImportForm'
 import { BankConnections } from '../components/BankConnections'
 import { PasskeySettings } from '../components/PasskeySettings'
 import { PurgeOnExpiry } from '../components/PurgeOnExpiry'
+import { SharePersonal } from '../components/SharePersonal'
 
 export default function Settings() {
   const { session, data, refreshSession, logout, mutate, notify } = useApp()
@@ -43,6 +44,7 @@ export default function Settings() {
                     </div>
                   </div>
                 ))}
+                <SharePersonal />
                 <Button onPress={() => navigate('/convidar')}>Convidar</Button>
               </>
             ) : (

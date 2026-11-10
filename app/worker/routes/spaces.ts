@@ -19,6 +19,17 @@ export async function spaceRoutes(context: AuthorizedContext): Promise<Response 
     ])
     return json(await getSession(db, user), 201)
   }
+  if (path === '/api/spaces/share' && method === 'PATCH') {
+    if (!session.space) throw new HttpError(409, 'Crie ou entre em uma banca primeiro.')
+    const body = await readBody(request)
+    if (typeof body.share !== 'boolean')
+      throw new HttpError(400, 'Informe se a banca fica visível.')
+    await db
+      .prepare('UPDATE members SET share_personal=? WHERE space_id=? AND user_id=?')
+      .bind(body.share ? 1 : 0, session.space.id, user.id)
+      .run()
+    return json(await getSession(db, user))
+  }
   if (path === '/api/invites' && method === 'POST') {
     if (!session.space) throw new HttpError(409, 'Crie sua banca primeiro.')
     await rateLimit(db, `invite:${user.id}`, 10, 3600)

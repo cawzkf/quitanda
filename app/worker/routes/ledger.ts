@@ -66,7 +66,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       throw new HttpError(400, 'Período inválido.')
     const existing = await db
       .prepare(
-        `SELECT r.id,r.kind,r.description,r.amount,r.date,r.created_at,r.import_key,r.import_identity FROM entries r WHERE ${info.where} AND r.import_key IS NOT NULL AND r.date>=? AND r.date<=? ORDER BY r.created_at,r.id`,
+        `SELECT r.id,r.kind,r.description,r.amount,r.date,r.created_at,r.import_key,r.import_identity FROM entries r WHERE ${info.ownWhere} AND r.import_key IS NOT NULL AND r.date>=? AND r.date<=? ORDER BY r.created_at,r.id`,
       )
       .bind(info.value, from, to)
       .all<ExistingImport>()
@@ -187,37 +187,17 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       .run()
     return json({ ok: true })
   }
-  const shareMatch = path.match(/^\/api\/entries\/([^/]+)\/share$/)
-  if (shareMatch && method === 'POST') {
-    const space = session.space
-    if (!space) throw new HttpError(409, 'Crie ou entre em uma banca compartilhada primeiro.')
-    const entry = await owned(db, 'entries', shareMatch[1], user.id)
-    if (entry.space_id) throw new HttpError(409, 'Este lançamento já está na Nossa banca.')
-    const copy = await db
-      .prepare(
-        'SELECT id FROM entries WHERE owner_id=? AND space_id=? AND kind=? AND description=? AND amount=? AND date=?',
-      )
-      .bind(user.id, space.id, entry.kind, entry.description, entry.amount, entry.date)
-      .first()
-    if (copy) throw new HttpError(409, 'Este lançamento já foi lançado na Nossa banca.')
-    const entryId = id()
+  const hiddenMatch = path.match(/^\/api\/entries\/([^/]+)\/hidden$/)
+  if (hiddenMatch && method === 'PATCH') {
+    const entry = await owned(db, 'entries', hiddenMatch[1], user.id)
+    if (entry.space_id) throw new HttpError(409, 'Este lançamento já é da Nossa banca.')
+    const body = await readBody(request)
+    if (typeof body.hidden !== 'boolean') throw new HttpError(400, 'Informe se o item fica oculto.')
     await db
-      .prepare(
-        'INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date,installment) VALUES (?,?,?,?,?,?,?,?,?)',
-      )
-      .bind(
-        entryId,
-        user.id,
-        space.id,
-        entry.kind,
-        entry.description,
-        entry.category,
-        entry.amount,
-        entry.date,
-        entry.installment ?? null,
-      )
+      .prepare('UPDATE entries SET hidden=? WHERE id=? AND owner_id=?')
+      .bind(body.hidden ? 1 : 0, hiddenMatch[1], user.id)
       .run()
-    return json({ id: entryId }, 201)
+    return json({ ok: true })
   }
   if (path === '/api/import' && method === 'POST') {
     scopeInfo(session, scope, true)

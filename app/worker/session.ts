@@ -9,7 +9,7 @@ export async function getSession(db: D1Database, user: User): Promise<Session> {
     ? (
         await db
           .prepare(
-            'SELECT u.id,u.name,u.email,m.role FROM users u JOIN members m ON m.user_id=u.id WHERE m.space_id=? ORDER BY m.role DESC,u.name',
+            'SELECT u.id,u.name,u.email,m.role,m.share_personal FROM users u JOIN members m ON m.user_id=u.id WHERE m.space_id=? ORDER BY m.role DESC,u.name',
           )
           .bind(space.id)
           .all<Member>()

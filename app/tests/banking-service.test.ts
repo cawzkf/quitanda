@@ -253,6 +253,7 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
   const owner = await repository.load(
     {
       where: 'r.owner_id=? AND r.space_id IS NULL',
+      ownWhere: 'r.owner_id=? AND r.space_id IS NULL',
       value: 'alice',
       spaceId: null,
       subject: 'user:alice',
@@ -263,6 +264,7 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
   const member = await repository.load(
     {
       where: 'r.owner_id=? AND r.space_id IS NULL',
+      ownWhere: 'r.owner_id=? AND r.space_id IS NULL',
       value: 'bob',
       spaceId: null,
       subject: 'user:bob',
@@ -271,7 +273,13 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
     date,
   )
   const shared = await repository.load(
-    { where: 'r.space_id=?', value: 'home', spaceId: 'home', subject: 'space:home' },
+    {
+      where: 'r.space_id=?',
+      ownWhere: 'r.space_id=?',
+      value: 'home',
+      spaceId: 'home',
+      subject: 'space:home',
+    },
     date.slice(0, 7),
     date,
   )
@@ -297,6 +305,7 @@ test('sincronização: dono validado, PDF adotado sem repetir, categoria preserv
   const withoutAccount = await repository.load(
     {
       where: 'r.owner_id=? AND r.space_id IS NULL',
+      ownWhere: 'r.owner_id=? AND r.space_id IS NULL',
       value: 'alice',
       spaceId: null,
       subject: 'user:alice',
@@ -503,6 +512,7 @@ test('sincronização: cartão vira card com fatura e limite, compras entram e p
   const loaded = await new D1FinanceRepository(db).load(
     {
       where: 'r.owner_id=? AND r.space_id IS NULL',
+      ownWhere: 'r.owner_id=? AND r.space_id IS NULL',
       value: 'alice',
       spaceId: null,
       subject: 'user:alice',
@@ -927,6 +937,7 @@ test('estado: carrega só o mês e o saldo por SQL bate com o cálculo sobre tod
   const repository = new D1FinanceRepository(db)
   const personal = {
     where: 'r.owner_id=? AND r.space_id IS NULL',
+    ownWhere: 'r.owner_id=? AND r.space_id IS NULL',
     value: 'alice',
     spaceId: null,
     subject: 'user:alice',
@@ -957,4 +968,43 @@ test('estado: carrega só o mês e o saldo por SQL bate com o cálculo sobre tod
   const fromHistory = calculateSummary(history, [], loaded.settings, '2026-10', today)
   assert.equal(fromSql.balance, 10_000 + 500_000 - 12_345 - 1_000 + 2_000)
   assert.deepEqual(fromSql, fromHistory)
+})
+
+test('Nossa banca: mostra a banca pessoal de quem escolheu, sem desejos nem itens com o olho fechado', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const { scopeInfo } = await import('../worker/scope.ts')
+  sqlite.exec("UPDATE members SET share_personal=1 WHERE user_id='alice'")
+  const rows: [string, string, string | null, number][] = [
+    ['alice-visible', 'alice', null, 0],
+    ['alice-hidden', 'alice', null, 1],
+    ['bob-private', 'bob', null, 0],
+    ['shared', 'bob', 'home', 0],
+  ]
+  for (const [id, owner, space, hidden] of rows)
+    sqlite
+      .prepare(
+        "INSERT INTO entries(id,owner_id,space_id,kind,description,category,amount,date,hidden) VALUES (?,?,?,'expense','Teste','Outros',100,'2026-10-10',?)",
+      )
+      .run(id, owner, space, hidden)
+  sqlite.exec(
+    "INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,target_date) VALUES ('ps5','alice',NULL,'PS5',350000,1,0,'2026-11-25')",
+  )
+  const session = {
+    user: { id: 'bob', name: 'Bob', email: 'bob@test.invalid' },
+    space: { id: 'home', name: 'Banca', owner_id: 'alice' },
+    members: [],
+  }
+
+  // Act
+  const shared = await new D1FinanceRepository(db).load(
+    scopeInfo(session, 'nossa'),
+    '2026-10',
+    '2026-10-31',
+  )
+
+  // Assert
+  assert.deepEqual(shared.entries.map((entry) => entry.id).sort(), ['alice-visible', 'shared'])
+  assert.deepEqual(shared.wishes, [])
 })

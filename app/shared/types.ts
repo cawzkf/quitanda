@@ -17,12 +17,14 @@ export const categories = [
   'Sem categoria',
 ] as const
 export type User = { id: string; name: string; email: string; email_verified?: boolean }
-export type Member = User & { role: 'owner' | 'member' }
+export type Member = User & { role: 'owner' | 'member'; share_personal?: number }
 export type Space = { id: string; name: string; owner_id: string }
 export type Entry = {
   id: string
   owner_id: string
   space_id: string | null
+  /** 1 keeps a personal record out of the shared banca even when the owner shows it. */
+  hidden?: number
   owner_name: string
   kind: EntryKind
   description: string
@@ -46,6 +48,8 @@ export type Bill = {
   id: string
   owner_id: string
   space_id: string | null
+  /** 1 keeps a personal record out of the shared banca even when the owner shows it. */
+  hidden?: number
   owner_name: string
   description: string
   category: string
@@ -57,6 +61,8 @@ export type CreditCard = {
   id: string
   owner_id: string
   space_id: string | null
+  /** 1 keeps a personal record out of the shared banca even when the owner shows it. */
+  hidden?: number
   owner_name: string
   name: string
   last_four: string

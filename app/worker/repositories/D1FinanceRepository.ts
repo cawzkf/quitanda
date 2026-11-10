@@ -40,12 +40,12 @@ export class D1FinanceRepository implements FinanceReader {
         .bind(info.subject, month),
       this.db
         .prepare(
-          "SELECT SUM(CASE WHEN active=1 THEN balance ELSE 0 END) AS amount, MIN(last_synced_at) AS updatedAt FROM bank_accounts WHERE owner_id=? AND type='BANK' AND currency='BRL'",
+          `SELECT SUM(CASE WHEN active=1 THEN balance ELSE 0 END) AS amount, MIN(last_synced_at) AS updatedAt FROM bank_accounts WHERE ${info.subject.startsWith('user:') ? 'owner_id=?' : 'owner_id IN (SELECT user_id FROM members WHERE space_id=? AND share_personal=1)'} AND type='BANK' AND currency='BRL'`,
         )
-        .bind(info.subject.startsWith('user:') ? info.value : ''),
+        .bind(info.value),
       this.db
         .prepare(
-          `SELECT r.*,u.name AS owner_name FROM wishes r JOIN users u ON u.id=r.owner_id WHERE ${info.where} AND r.bought_at IS NULL ORDER BY r.target_date,r.created_at`,
+          `SELECT r.*,u.name AS owner_name FROM wishes r JOIN users u ON u.id=r.owner_id WHERE ${info.ownWhere} AND r.bought_at IS NULL ORDER BY r.target_date,r.created_at`,
         )
         .bind(info.value),
     ])

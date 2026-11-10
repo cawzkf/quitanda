@@ -18,7 +18,7 @@ export async function entryCard(
     ? entry.space_id
       ? 'r.space_id=?'
       : 'r.owner_id=? AND r.space_id IS NULL'
-    : context.info.where
+    : context.info.ownWhere
   const subject = entry ? entry.space_id || entry.owner_id : context.info.value
   const card = await context.db
     .prepare(`SELECT r.id FROM cards r WHERE r.id=? AND ${where}`)

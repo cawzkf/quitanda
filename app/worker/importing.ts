@@ -50,7 +50,7 @@ export async function importEntries(context: AuthorizedContext, entries: unknown
   const dates = rows.map((row) => row.date).sort()
   const existing = await db
     .prepare(
-      `SELECT r.id,r.kind,r.description,r.amount,r.date,r.created_at,r.import_key,r.import_identity FROM entries r WHERE ${info.where} AND r.import_key IS NOT NULL AND r.date>=? AND r.date<=? ORDER BY r.created_at,r.id`,
+      `SELECT r.id,r.kind,r.description,r.amount,r.date,r.created_at,r.import_key,r.import_identity FROM entries r WHERE ${info.ownWhere} AND r.import_key IS NOT NULL AND r.date>=? AND r.date<=? ORDER BY r.created_at,r.id`,
     )
     .bind(info.value, dates[0], dates.at(-1))
     .all<ExistingImport>()
