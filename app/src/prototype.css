@@ -1900,7 +1900,7 @@ button.card-payment-choice,
   padding: 0;
   font-size: 12px;
 }
-.wish-badges {
+.wish-card > header > .wish-badges {
   display: flex;
   flex: none;
   align-items: center;
