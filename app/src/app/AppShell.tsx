@@ -10,6 +10,7 @@ import { useBanca } from '../state/bancaContext'
 import { localToday, money } from '../lib/money'
 import { Auth } from '../screens/Auth'
 import { EmailAction } from '../screens/EmailAction'
+import { Legal } from '../screens/Legal'
 import type { Entry } from '../../shared/types'
 
 /** Entries are searched on the server so results cover the whole history, not only the month. */
@@ -109,6 +110,7 @@ export function AppShell() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   }, [])
+  if (location.pathname === '/privacidade' || location.pathname === '/termos') return <Legal />
   if (booting)
     return (
       <div className="full-loader" role="status">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
@@ -103,6 +103,15 @@ export default function Settings() {
               >
                 Exportar
               </button>
+            </div>
+            <div className="settings-row">
+              <div>
+                <strong>Política de privacidade e termos</strong>
+                <small>Como seus dados são usados e protegidos</small>
+              </div>
+              <Link className="settings-text-action" to="/privacidade">
+                Ler
+              </Link>
             </div>
           </section>
           <section className="prototype-panel">

@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   ArrowLeft,
   ArrowRight,
@@ -284,6 +284,12 @@ export function Auth() {
                   </span>
                 </Field>
               </AsyncForm>
+              {register && (
+                <p className="legal-consent">
+                  Ao criar a conta, você concorda com os <Link to="/termos">Termos de uso</Link> e a{' '}
+                  <Link to="/privacidade">Política de privacidade</Link>.
+                </p>
+              )}
               {error && (
                 <p role="alert" className="form-error">
                   {error}
