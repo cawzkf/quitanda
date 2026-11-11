@@ -432,3 +432,30 @@ test('projeção: orçamento estourado usa o ritmo atual só no mês corrente', 
   assert.equal(planned, 90000)
   assert.equal(monthEnd, 50186 + (340000 - 174663) - (370818 - 123606))
 })
+
+test('desejos: mês já negativo sem o desejo não vira "não cabe" por culpa dele', async () => {
+  // Arrange
+  const { evaluateWish } = await import('../shared/projection.ts')
+  const data = {
+    month: '2026-11',
+    settings: { monthly_income: 340000, budget: 90000, debt_budget: 0 },
+    summary: { available: 0, spent: 50000, projectedSpending: 0, income: 340000 },
+    plan: { months: [], feasible: true },
+    cards: [],
+  } as unknown as Snapshot
+  const wish = {
+    price: 1,
+    installments: 10,
+    monthly_rate: 0,
+    card_id: null,
+    target_date: '2026-11-10',
+  } as unknown as Wish
+
+  // Act
+  const verdict = evaluateWish(data, wish)
+
+  // Assert
+  assert.equal(verdict.deficit, -40000)
+  assert.equal(verdict.tightest.balance, -40000)
+  assert.notEqual(verdict.status, 'no')
+})

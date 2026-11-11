@@ -87,11 +87,16 @@ export type WishVerdict = {
   total: number
   limit: { available: number; gap: number } | null
   tightest: ProjectionPoint
+  /** This month's expected end when it is already negative without the wish, else 0. */
+  deficit: number
   surplus: number
   monthsToSave: number | null
 }
 
-/** Below this month-end balance the plan still works but leaves no cushion. */
+/**
+ * Below this month-end balance the plan still works but leaves no cushion. A deficit the month
+ * already has without the wish is taken out first, so the status reflects the wish's own impact.
+ */
 const CUSHION = 20000
 
 export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
@@ -111,18 +116,17 @@ export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
   const spending = plannedSpending(data)
   const surplus = data.settings.monthly_income - spending - plannedDebt(data, 1)
   const saved = without.findIndex((point) => point.balance >= wish.price)
+  const deficit = Math.min(0, without[0].balance)
+  const headroom = tightest.balance - deficit
   const status =
-    tightest.balance < 0 || (limit && limit.gap > 0)
-      ? 'no'
-      : tightest.balance < CUSHION
-        ? 'tight'
-        : 'fits'
+    headroom < 0 || (limit && limit.gap > 0) ? 'no' : headroom < CUSHION ? 'tight' : 'fits'
   return {
     status,
     installment,
     total,
     limit,
     tightest,
+    deficit,
     surplus,
     monthsToSave: saved < 0 ? null : saved,
   }

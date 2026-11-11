@@ -228,6 +228,8 @@ function WishCard({
           <strong>Mês mais apertado</strong>
           <span>
             {monthName(verdict.tightest.month)}, com {money(verdict.tightest.balance)} na conta.
+            {verdict.deficit < 0 &&
+              ` Sem este desejo, ${monthName(data!.month)} já fecha em ${money(verdict.deficit)}; o aperto não vem dele.`}
           </span>
         </li>
         {!card && wish.installments <= 1 && (
