@@ -1924,3 +1924,22 @@ button.card-payment-choice,
 .projection-budget {
   margin-top: 14px;
 }
+.chat-answer-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.chat-answer-meta button {
+  color: var(--text-green);
+  font-weight: 600;
+}
+.chat-answer-meta button:disabled {
+  opacity: 0.5;
+}
+.chat-answer-meta time {
+  margin: 0;
+  font-size: inherit;
+}

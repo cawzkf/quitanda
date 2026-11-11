@@ -123,19 +123,33 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
               </div>
             </div>
           ) : (
-            messages.map((message) => (
-              <article key={message.id} className={`chat-message ${message.role}`}>
-                {message.role === 'assistant' && <Logo />}
-                <ChatContent content={message.content} />
-                <time className="sr-only">
-                  {new Date(message.created_at).toLocaleTimeString('pt-BR', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    timeZone: 'America/Manaus',
-                  })}
-                </time>
-              </article>
-            ))
+            messages.map((message, index) => {
+              const question = messages
+                .slice(0, index)
+                .findLast((previous) => previous.role === 'user')
+              return (
+                <article key={message.id} className={`chat-message ${message.role}`}>
+                  {message.role === 'assistant' && <Logo />}
+                  <ChatContent content={message.content} />
+                  {message.role === 'assistant' ? (
+                    <footer className="chat-answer-meta">
+                      <time dateTime={message.created_at}>{answeredAt(message.created_at)}</time>
+                      {question && (
+                        <button
+                          type="button"
+                          disabled={busy || loading}
+                          onClick={() => void send(question.content)}
+                        >
+                          Atualizar
+                        </button>
+                      )}
+                    </footer>
+                  ) : (
+                    <time className="sr-only">{answeredAt(message.created_at)}</time>
+                  )}
+                </article>
+              )
+            })
           )}
           {busy && (
             <div className="chat-message assistant" role="status">
@@ -224,4 +238,15 @@ function ChatContent({ content }: { content: string }) {
       ))}
     </>
   )
+}
+
+/** When the answer was calculated; older answers say their numbers may have changed. */
+function answeredAt(createdAt: string) {
+  const zone = { timeZone: 'America/Manaus' }
+  const at = new Date(createdAt)
+  const time = at.toLocaleTimeString('pt-BR', { ...zone, hour: '2-digit', minute: '2-digit' })
+  const day = at.toLocaleDateString('en-CA', zone)
+  if (day === new Date().toLocaleDateString('en-CA', zone)) return `Calculado hoje às ${time}`
+  const date = at.toLocaleDateString('pt-BR', { ...zone, day: 'numeric', month: 'short' })
+  return `Calculado em ${date} às ${time}; os valores podem ter mudado`
 }
