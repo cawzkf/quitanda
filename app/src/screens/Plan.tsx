@@ -128,6 +128,13 @@ export default function Plan() {
         </section>
       ) : (
         <>
+          {data!.scope === 'nossa' && data!.cards.some((card) => !card.space_id) && (
+            <p className="scope-note plan-scope-note">
+              Os cartões pessoais compartilhados entram aqui com a reserva da Nossa banca (
+              {money(data!.settings.debt_budget)} por mês). Na Minha banca, cada um segue a própria
+              reserva, por isso as datas podem ser diferentes.
+            </p>
+          )}
           <section className="prototype-panel plan-destination">
             <div className="plan-destination-top">
               <div>

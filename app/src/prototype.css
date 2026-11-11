@@ -1943,3 +1943,6 @@ button.card-payment-choice,
   margin: 0;
   font-size: inherit;
 }
+.plan-scope-note {
+  margin-bottom: 16px;
+}
