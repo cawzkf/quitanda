@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.9}
+\versao{Versão 1.10}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -116,7 +116,7 @@ Além do Prisma & Plano de quitação, faturas e parcelas, contas a pagar, Desej
 \subsection{Aderência ao guia do projeto}
 \label{sec:guia}
 
-O guia da disciplina lista quatro temas: Sandbox Regulatório, Open Finance, DREX e tokenização de ativos. Conforme a orientação de seguir o tema apresentado no seminário, o Quitanda aprofunda o Open Finance; DREX e tokenização ficam fora do escopo, e o Sandbox Regulatório aparece como caminho de autorização do produto.
+O guia da disciplina lista quatro temas: Sandbox Regulatório, Open Finance, DREX e tokenização de ativos. Conforme a orientação de seguir o tema apresentado no seminário, o Quitanda aprofunda o Open Finance; DREX, tokenização e contratos inteligentes ficam fora do MVP por decisão de projeto (Seção~\ref{sec:dlt}), e o Sandbox Regulatório aparece como caminho de autorização do produto.
 
 \begin{table}[H]
 \centering\small
@@ -134,7 +134,7 @@ Criptografia em trânsito & Atende. HTTPS com TLS 1.3; TLS 1.1 e anteriores recu
 Criptografia em repouso & Parcial. Senhas com scrypt e apenas o hash de tokens de sessão e de e-mail; cifragem do volume prevista na migração de infraestrutura. \\
 Desempenho do gateway & Atende. Cerca de 300 ms no percentil 95 (RNF10). \\
 Sandbox Regulatório & Ambiente Sandbox do agregador para testes; o Sandbox Regulatório do Banco Central é a via para operar como participante (tabela a seguir). \\
-DREX, tokenização e DLT & Fora do escopo, conforme o tema do seminário. \\
+DREX, tokenização e DLT & Fora do MVP por decisão de projeto, com ponto de extensão definido (Seção~\ref{sec:dlt}). \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -156,6 +156,19 @@ Sandbox Regulatório & Sandbox do agregador & Pedido de autorização ao Banco C
 \end{tabularx}
 \end{table}
 
+\subsection{Descentralização, DLT e contratos inteligentes}
+\label{sec:dlt}
+
+O MVP não usa blockchain nem contratos inteligentes. A decisão considerou três pontos:
+
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Natureza do problema.} O Quitanda lê e calcula sobre dados já registrados pelas instituições. Não há transferência de valor, liquidação nem ativo a tokenizar, que é onde DREX e tokenização agregam.
+  \item \textbf{Origem da confiança.} A confiança no dado vem da instituição detentora e do consentimento do Open Finance, arranjo regulado pelo Banco Central. Uma DLT não aumentaria essa confiança.
+  \item \textbf{LGPD.} O direito de eliminação (art.~18) conflita com gravar dado pessoal financeiro numa cadeia imutável.
+\end{itemize}
+
+A lógica de negócio fica no domínio compartilhado (Seção~\ref{sec:decisoes}), centralizada e testada sem HTTP nem banco de dados. O requisito mais próximo de uma DLT é a trilha de auditoria imutável do consentimento (RF07, RNF06), hoje protegida pelo próprio banco de dados. O ponto de extensão previsto é ancorar periodicamente o hash dessa trilha numa rede permissionada, como prova de que o histórico não foi reescrito, sem levar dado pessoal para a cadeia. Num cenário futuro com iniciação de pagamento, a liquidação via DREX seria o caminho natural.
+
 % ===========================================================================
 \section{Modelo de negócio}
 \label{sec:negocio}
@@ -168,7 +181,7 @@ O Quitanda adota o modelo de versão gratuita com assinatura. Todo o uso manual 
 \toprule
 \cab{Plano} & \cab{O que inclui} \\
 \midrule
-Gratuito & Uso manual completo: lançamentos, importação de extrato CSV e PDF, contas a pagar com leitura de boleto, cartões, plano de quitação, projeção, Desejos e Nossa banca. Sem conexão bancária via Open Finance. \\
+Gratuito & Uso manual completo: lançamentos, importação de extrato OFX, CSV e PDF, contas a pagar com leitura de boleto, cartões, plano de quitação, projeção, Desejos e Nossa banca. Sem conexão bancária via Open Finance. \\
 Assinatura mensal & Tudo do plano gratuito, mais a conexão bancária via Open Finance: sincronização de conta e cartão, faturas e parcelas, baixa automática de contas, painel de consentimentos e histórico de acessos. \\
 Assinatura anual & Mesmo acesso da mensal, com desconto em relação a doze mensalidades. \\
 \bottomrule
@@ -392,7 +405,7 @@ O domínio não conhece infraestrutura. As regras financeiras (saldo, limite di�
 \begin{tikzpicture}[
   camada/.style={draw=qtextosec,fill=qfundo,line width=0.4pt,rounded corners=1pt,minimum width=0.86\linewidth,minimum height=0.9cm,anchor=west,font=\sffamily\small,text width=0.82\linewidth,align=left},
   dominio/.style={camada,draw=qverde,fill=qverdesuave}]
-  \node[camada] (a) at (0,0) {\textbf{Apresentação}\hspace{1.2em}aplicação web no navegador • telas, leitores de CSV, PDF e boleto};
+  \node[camada] (a) at (0,0) {\textbf{Apresentação}\hspace{1.2em}aplicação web no navegador • telas, leitores de OFX, CSV, PDF e boleto};
   \node[camada] (b) at (0,-1.2) {\textbf{Aplicação}\hspace{1.2em}API • origem, sessão e banca • rotas • sincronização, consentimento e auditoria};
   \node[dominio] (c) at (0,-2.4) {\textbf{Domínio}\hspace{1.2em}regras financeiras • saldo, limite diário, parcelas, plano, boleto, estabelecimento};
   \node[camada] (d) at (0,-3.6) {\textbf{Infraestrutura}\hspace{1.2em}banco de dados • cliente Pluggy • agendamento, webhook e backup};
@@ -605,6 +618,7 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
 \small Sessão opaca e revogável, 12 horas sem uso e teto de 7 dias & \small JWT de curta duração & \small Um token aleatório com hash no banco pode ser encerrado na hora (saída, troca de senha, exclusão de conta); um JWT vale até expirar. O prazo curto sem uso limita o risco de um aparelho esquecido aberto. \\
 \small Cifragem em repouso no volume, com chave externa & \small Cifrar campos com chave no mesmo servidor & \small Com a chave no mesmo servidor, quem acessa o servidor acessa a chave; cifrar campos ainda impediria buscas e deduplicação. A proteção efetiva vem com o volume cifrado e a chave em serviço próprio, previstos na migração e na participação direta. \\
+\small Sem DLT nem contratos inteligentes no MVP & \small Registrar consentimento ou lançamentos numa blockchain & \small Não há transferência de valor nem ativo a tokenizar; a confiança vem do Open Finance regulado; dado pessoal em cadeia imutável conflita com a eliminação da LGPD. A âncora do hash da trilha de auditoria fica como extensão (Seção~\ref{sec:dlt}). \\
 \small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
@@ -708,7 +722,7 @@ A suíte automatizada tem 69 testes: 68 aprovados, nenhuma falha e 1 opcional, q
 \midrule
 R01 & Acesso a bancos reais depende do contrato de produção com o agregador; hoje só instituições de teste estão habilitadas & Média & Demonstração em Sandbox; o servidor já está preparado para Open Finance regulado. \\
 R02 & Janela de 120 dias, até 12 contas por conexão e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
-R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
+R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por OFX, CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
 R04 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
 \bottomrule
 \end{tabularx}
