@@ -385,7 +385,13 @@ test('desejos: sobra desconta a reserva de dívidas e o mês atual termina sem o
   const data = {
     month: '2026-11',
     settings: { monthly_income: 390000, budget: 80000, debt_budget: 250000 },
-    summary: { balance: 50186, available: 50186, spent: 30000, projectedSpending: 0 },
+    summary: {
+      balance: 50186,
+      available: 50186,
+      spent: 30000,
+      projectedSpending: 0,
+      income: 390000,
+    },
     plan: { months: [{ payment: 250000 }], feasible: false },
     cards: [],
   } as unknown as Snapshot
@@ -412,8 +418,8 @@ test('projeção: orçamento estourado usa o ritmo atual só no mês corrente', 
   const { currentMonthSpending, plannedSpending, monthEndBalance } =
     await import('../src/lib/projection.ts')
   const data = {
-    settings: { budget: 90000 },
-    summary: { spent: 123606, projectedSpending: 370818, available: 50186 },
+    settings: { budget: 90000, monthly_income: 340000 },
+    summary: { spent: 123606, projectedSpending: 370818, available: 50186, income: 174663 },
   } as unknown as Snapshot
 
   // Act
@@ -424,5 +430,5 @@ test('projeção: orçamento estourado usa o ritmo atual só no mês corrente', 
   // Assert
   assert.equal(current, 370818)
   assert.equal(planned, 90000)
-  assert.equal(monthEnd, 50186 - (370818 - 123606))
+  assert.equal(monthEnd, 50186 + (340000 - 174663) - (370818 - 123606))
 })

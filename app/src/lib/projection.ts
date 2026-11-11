@@ -26,10 +26,11 @@ export function currentMonthSpending(data: Snapshot) {
   return plannedSpending(data)
 }
 
-/** What the current month should end with: available money minus the spending still expected. */
+/** What the current month should end with: available money plus income still due, minus spending still expected. */
 export function monthEndBalance(data: Snapshot) {
   const spending = currentMonthSpending(data)
-  return data.summary.available - Math.max(0, spending - data.summary.spent)
+  const incomeDue = Math.max(0, data.settings.monthly_income - data.summary.income)
+  return data.summary.available + incomeDue - Math.max(0, spending - data.summary.spent)
 }
 
 /**
