@@ -237,8 +237,10 @@ export default function Plan() {
                 <div>
                   <h2>O que pagar em {month}</h2>
                   <p>
-                    {payments.length} pagamento(s) registrado(s), faltam{' '}
-                    {money(Math.max(0, data!.settings.debt_budget - paid))}
+                    {payments.length === 0
+                      ? 'Nenhum pagamento registrado'
+                      : `${payments.length} ${payments.length === 1 ? 'pagamento registrado' : 'pagamentos registrados'}`}
+                    , faltam {money(Math.max(0, data!.settings.debt_budget - paid))}
                   </p>
                 </div>
                 <span className="prototype-tag">{money(data!.settings.debt_budget)} no mês</span>

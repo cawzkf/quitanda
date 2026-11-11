@@ -151,6 +151,7 @@ export default function Projection() {
                   <XAxis
                     dataKey="month"
                     tickFormatter={(month) => monthLabel(month).split(' de ')[0].slice(0, 3)}
+                    minTickGap={12}
                     tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
                     tickLine={false}
                     axisLine={false}

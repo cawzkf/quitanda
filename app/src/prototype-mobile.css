@@ -482,7 +482,6 @@
   .route-projecao .projection-tight h2 {
     display: inline;
     font-size: 14px;
-    margin-left: 4px;
   }
   .route-projecao .projection-tight h2::before {
     content: ': ';
