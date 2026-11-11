@@ -173,7 +173,11 @@ function WishCard({
             {money(wish.price)} {paying}
             {card ? ` no ${card.name}` : wish.installments > 1 ? '' : ' (Pix ou débito)'}
           </p>
-          <small>Comprar em {dayLabel(wish.target_date)}</small>
+          <small>
+            Comprar em {dayLabel(wish.target_date)}
+            {data!.scope === 'nossa' &&
+              ` · ${own ? 'Seu' : `De ${wish.owner_name}`}${wish.space_id ? '' : ', da banca pessoal'}`}
+          </small>
         </div>
         <div className="wish-badges">
           {own && session!.space && !wish.space_id && (
@@ -229,6 +233,7 @@ function WishCard({
           <span>
             {monthName(verdict.tightest.month)}, com {money(verdict.tightest.balance)} na conta.
             {verdict.deficit < 0 &&
+              verdict.tightest.balance < 0 &&
               ` Sem este desejo, ${monthName(data!.month)} já fecha em ${money(verdict.deficit)}; o aperto não vem dele.`}
           </span>
         </li>
