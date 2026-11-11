@@ -149,6 +149,9 @@ function WishCard({
   const verdict = evaluateWish(data!, wish)
   const card = data!.cards.find((item) => item.id === wish.card_id)
   const own = wish.owner_id === session!.user.id
+  const [year, month] = wish.target_date.split('-').map(Number)
+  const [nowYear, nowMonth] = data!.month.split('-').map(Number)
+  const monthsUntil = (year - nowYear) * 12 + month - nowMonth
   const run = (action: () => Promise<void>) => async () => {
     setBusy(true)
     try {
@@ -238,13 +241,13 @@ function WishCard({
           </span>
         </li>
         {!card && wish.installments <= 1 && (
-          <li data-ok={verdict.monthsToSave === 0}>
+          <li data-ok={verdict.monthsToSave !== null && verdict.monthsToSave <= monthsUntil}>
             <strong>Dinheiro</strong>
             <span>
               {verdict.monthsToSave === 0
                 ? 'Você já tem o valor na conta.'
                 : verdict.monthsToSave
-                  ? `Dá para juntar em ${verdict.monthsToSave} ${verdict.monthsToSave === 1 ? 'mês' : 'meses'}.`
+                  ? `Dá para juntar em ${verdict.monthsToSave} ${verdict.monthsToSave === 1 ? 'mês' : 'meses'}${verdict.monthsToSave > monthsUntil ? ', depois da data planejada' : ''}.`
                   : 'Com a sobra prevista, não junta em 12 meses.'}
             </span>
           </li>
