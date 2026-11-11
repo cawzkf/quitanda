@@ -5,6 +5,7 @@ Organização financeira pessoal e do casal via Open Finance.
 - **Disciplina:** Tecnologia Bancária (ECP6NA), prof. Jefferson Fernando dos Santos Ferreira
 - **Entrega:** MVP final, AP1 do 2º bimestre
 - **Demonstração publicada:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
+- **Vídeo de demonstração:** [quitanda-tour.mp4](https://github.com/cawzkf/quitanda/releases/download/ap1/quitanda-tour.mp4) (tour pela aplicação com dados fictícios)
 - **Documento de Arquitetura de Software (DAS):** [docs/das/main.tex](docs/das/main.tex)
 
 ## 1. Informações do projeto
