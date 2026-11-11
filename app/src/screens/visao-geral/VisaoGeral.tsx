@@ -161,7 +161,7 @@ export function VisaoGeral() {
     )
     return () => clearInterval(timer)
   }, [])
-  const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'
+  const greeting = hour < 5 || hour >= 18 ? 'Boa noite' : hour < 12 ? 'Bom dia' : 'Boa tarde'
   const date = new Date(data!.today + 'T12:00:00Z').toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: 'numeric',
