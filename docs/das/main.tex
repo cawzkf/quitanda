@@ -84,7 +84,7 @@ Confirmar e-mail e recuperar acesso & Link de confirmação ao criar a conta, co
 \end{table}
 
 \begin{destaque}{Dados reais com consentimento e instância de demonstração}
-A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. O Quitanda não mantém lista própria de instituições: em produção, conecta qualquer instituição de Open Finance regulado disponível no agregador e habilitada no contrato, com várias conexões por pessoa. Hoje, só instituições de teste estão habilitadas; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://quitanda.2-31-209-244.sslip.io}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
+A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. O Quitanda não mantém lista própria de instituições: em produção, conecta qualquer instituição de Open Finance regulado disponível no agregador e habilitada no contrato, com várias conexões por pessoa. Hoje, só instituições de teste estão habilitadas; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://demo.minhaquitanda.com.br}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
 \end{destaque}
 
 \subsection{Relação com o MVP Prisma}
@@ -418,7 +418,7 @@ O redirecionamento tracejado é o único ponto em que a pessoa interage diretame
 % ===========================================================================
 \section{Diagrama de implantação}
 
-O Quitanda roda em servidor próprio, numa imagem de contêiner que reúne a API, a interface web, as migrações do banco, o agendamento da sincronização e o backup. O acesso público é feito só por HTTPS. O banco de dados fica no próprio servidor. A instância atual, em modo demonstração, está em \url{https://quitanda.2-31-209-244.sslip.io}. Cloudflare Workers com D1 continua suportado pelo código como alternativa. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
+O Quitanda roda em servidor próprio, numa imagem de contêiner que reúne a API, a interface web, as migrações do banco, o agendamento da sincronização e o backup. O acesso público é feito só por HTTPS. O banco de dados fica no próprio servidor. A instância atual, em modo demonstração, está em \url{https://demo.minhaquitanda.com.br}. Cloudflare Workers com D1 continua suportado pelo código como alternativa. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
 
 \begin{figure}[H]
 \centering
@@ -652,7 +652,7 @@ Adaptador de banco & Baixa & Implementa só as operações de banco que a API us
 \toprule
 \cab{Ambiente} & \cab{Como roda} \\
 \midrule
-Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://quitanda.2-31-209-244.sslip.io}. O produto tem domínio próprio registrado, no qual a demonstração passará a ser servida. \\
+Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://demo.minhaquitanda.com.br}, no domínio próprio do produto. \\
 Migração em andamento & Nova infraestrutura com reforço da proteção dos dados armazenados (cifragem em repouso) e redundância de backups fora do servidor. \\
 Desenvolvimento & Ambiente local com banco emulado. \\
 Demonstração local & Mesmo modo demonstração, com banco separado e só instituições fictícias. \\
@@ -723,7 +723,7 @@ R04 & Proteção de dados em repouso e redundância de backups antes de dados re
 Casos executáveis na instância de demonstração por quem não leu o código; o checklist de execução fecha a seção.
 
 \casoqa{QA-01}{Conectar banco fictício e sincronizar}
-  {Instância de demonstração em \url{https://quitanda.2-31-209-244.sslip.io}.}
+  {Instância de demonstração em \url{https://demo.minhaquitanda.com.br}.}
   {\item Clicar em \emph{Criar conta} e cadastrar uma conta de teste.
    \item Abrir \emph{Ajustes} e clicar em \emph{Conectar banco}.
    \item No widget, escolher \emph{Pluggy Bank} e entrar com \texttt{user-ok} e \texttt{password-ok}.
