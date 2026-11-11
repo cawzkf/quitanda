@@ -4,7 +4,7 @@ import { calculatePlan, calculateSummary, addMonths, manualCardBills } from '../
 import { cents } from '../src/lib/money.ts'
 import { parseCsv } from '../src/lib/csv.ts'
 import { parseNubankStatement, type PdfToken } from '../src/lib/import/nubank.ts'
-import type { CreditCard, Entry, Bill, Settings } from '../shared/types.ts'
+import type { CreditCard, Entry, Bill, Settings, Snapshot, Wish } from '../shared/types.ts'
 import {
   existingImportIdentities,
   identifyImportRows,
@@ -377,4 +377,32 @@ test('a purchase after the previous closing goes to the bill still open', () => 
     { month: '2026-11', amount: 48000 },
     { month: '2026-12', amount: 2000 },
   ])
+})
+
+test('desejos: sobra desconta a reserva de dívidas e o mês atual termina sem o orçamento restante', async () => {
+  // Arrange
+  const { evaluateWish } = await import('../src/lib/projection.ts')
+  const data = {
+    month: '2026-11',
+    settings: { monthly_income: 390000, budget: 80000, debt_budget: 250000 },
+    summary: { balance: 50186, available: 50186, spent: 30000, projectedSpending: 0 },
+    plan: { months: [{ payment: 250000 }], feasible: false },
+    cards: [],
+  } as unknown as Snapshot
+  const wish = {
+    price: 180000,
+    installments: 10,
+    monthly_rate: 0,
+    card_id: null,
+    target_date: '2026-11-25',
+  } as unknown as Wish
+
+  // Act
+  const verdict = evaluateWish(data, wish)
+
+  // Assert
+  assert.equal(verdict.surplus, 60000)
+  assert.equal(verdict.tightest.month, '2026-11')
+  assert.equal(verdict.tightest.balance, 186)
+  assert.equal(verdict.total, 180000)
 })

@@ -1,23 +1,33 @@
 import type { Snapshot, Wish } from '../../shared/types'
-import { shiftMonth } from './spending'
+import { shiftMonth } from './spending.ts'
 
 export type ProjectionPoint = { month: string; balance: number }
 
+/** Debt payment planned for the month `index` months ahead (1 is next month). */
+function plannedDebt(data: Snapshot, index: number) {
+  return data.plan.months[index - 1]?.payment ?? (data.plan.feasible ? 0 : data.settings.debt_budget)
+}
+
+/** What the current month should end with: available money minus the budget still to spend. */
+export function monthEndBalance(data: Snapshot) {
+  const spending = data.settings.budget || data.summary.projectedSpending
+  return data.summary.available - Math.max(0, spending - data.summary.spent)
+}
+
 /**
- * Month-end balances for the next twelve months, starting from today's balance. `extra` adds
- * (or, when negative, removes) money in a given month, e.g. a planned purchase.
+ * Month-end balances for the next twelve months, starting from this month's expected end. `extra`
+ * adds (or, when negative, removes) money in a given month, e.g. a planned purchase.
  */
 export function projectBalances(
   data: Snapshot,
   options: { incomeFactor?: (index: number) => number; extra?: (month: string) => number } = {},
 ): ProjectionPoint[] {
   const spending = data.settings.budget || data.summary.projectedSpending
-  let balance = data.summary.balance + (options.extra?.(data.month) ?? 0)
+  let balance = monthEndBalance(data) + (options.extra?.(data.month) ?? 0)
   const points = [{ month: data.month, balance }]
   for (let index = 1; index <= 12; index++) {
     const month = shiftMonth(data.month, index)
-    const debt =
-      data.plan.months[index - 1]?.payment ?? (data.plan.feasible ? 0 : data.settings.debt_budget)
+    const debt = plannedDebt(data, index)
     const income = Math.round(data.settings.monthly_income * (options.incomeFactor?.(index) ?? 1))
     balance += income - spending - debt + (options.extra?.(month) ?? 0)
     points.push({ month, balance })
@@ -80,7 +90,7 @@ export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
     point.balance < min.balance ? point : min,
   )
   const spending = data.settings.budget || data.summary.projectedSpending
-  const surplus = data.settings.monthly_income - spending
+  const surplus = data.settings.monthly_income - spending - plannedDebt(data, 1)
   const saved = without.findIndex((point) => point.balance >= wish.price)
   const status =
     tightest.balance < 0 || (limit && limit.gap > 0)
