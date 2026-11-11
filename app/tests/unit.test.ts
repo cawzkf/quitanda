@@ -472,3 +472,23 @@ test('ritmo: gasto pontual conta no mês uma vez e não é projetado pelos outro
   assert.equal(summary.spent, 100_000)
   assert.equal(summary.projectedSpending, Math.round((10_000 / 10) * 31) + 90_000)
 })
+
+test('movimentação interna: Pix no crédito não conta como receita nem como gasto', () => {
+  // Arrange
+  const credit = entry('income', 80_000, 'Movimentação interna', '2026-10-02')
+  const transfer = entry('expense', 80_000, 'Movimentação interna', '2026-10-02')
+  const installment = entry('expense', 12_274, 'Educação', '2026-10-02')
+
+  // Act
+  const summary = calculateSummary(
+    [credit, transfer, installment],
+    [],
+    settings,
+    '2026-10',
+    '2026-10-10',
+  )
+
+  // Assert
+  assert.equal(summary.income, 0)
+  assert.equal(summary.spent, 12_274)
+})

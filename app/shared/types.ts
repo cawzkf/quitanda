@@ -12,6 +12,7 @@ export const categories = [
   'Assinaturas',
   'Dívidas',
   'Investimentos',
+  'Movimentação interna',
   'Salário',
   'Outros',
   'Sem categoria',

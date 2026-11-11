@@ -1,5 +1,6 @@
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   Car,
   CircleHelp,
   GraduationCap,
@@ -26,6 +27,7 @@ const icons = {
   Educação: GraduationCap,
   Dívidas: Wallet,
   Investimentos: PiggyBank,
+  'Movimentação interna': ArrowLeftRight,
   Salário: ArrowDownLeft,
 }
 export function CategoryIcon({ category }: { category: string }) {

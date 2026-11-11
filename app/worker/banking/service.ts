@@ -22,7 +22,7 @@ import {
   itemProducts,
   type AuditAction,
 } from './audit.ts'
-import { laterInstallment } from '../../shared/finance.ts'
+import { creditPixSql, laterInstallment } from '../../shared/finance.ts'
 import { todayInManaus } from '../../shared/finance.ts'
 
 export type Connection = {
@@ -727,6 +727,7 @@ export async function syncConnection(
     const results = await db.batch(statements)
     if (!results.at(-1)?.meta.changes)
       throw new HttpError(409, 'A conexão mudou durante a atualização. Tente novamente.')
+    await db.prepare(creditPixSql('owner_id=?')).bind(connection.owner_id).run()
     const paidBills = await payBillsFromBank(db, connection.owner_id)
     await trail(
       'sync',
