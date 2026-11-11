@@ -70,7 +70,8 @@ function Privacy() {
           </li>
           <li>
             <strong>Dados financeiros que você informa:</strong> lançamentos, contas a pagar,
-            cartões, limites, desejos, orçamento, renda prevista e o histórico da Conversar.
+            cartões, limites, desejos, orçamento, renda prevista, o histórico da Conversar e as
+            palavras que você usa nas perguntas, para ela entender o seu jeito de perguntar.
           </li>
           <li>
             <strong>Dados do Open Finance,</strong> quando você conecta um banco: contas, saldos,
@@ -114,7 +115,8 @@ function Privacy() {
         <p>
           Não usamos os seus dados para publicidade, não vendemos dados e não usamos ferramentas de
           rastreamento ou análise de terceiros. As respostas da Conversar são calculadas a partir
-          dos seus registros, sem inteligência artificial externa.
+          dos seus registros, sem inteligência artificial externa. O vocabulário que ela aprende é
+          só seu e é apagado junto com a conta.
         </p>
       </Section>
 

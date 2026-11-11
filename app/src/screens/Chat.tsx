@@ -5,6 +5,7 @@ import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
 import { api } from '../lib/api'
+import { helpTopics } from '../../shared/help'
 import { Button } from '../components/ui/Button'
 import { FormError } from '../components/ui/Forms'
 import { Logo } from '../components/Logo'
@@ -106,15 +107,15 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
               </span>
               <h2>Vamos olhar sua banca juntos?</h2>
               <p>
-                Posso consultar seu orçamento, os gastos e a simulação de quitação. Você também pode
-                perguntar por uma categoria ou um mês.
+                Posso consultar seu orçamento, os gastos e a simulação de quitação, e tirar dúvidas
+                sobre como usar o app. Pergunte do seu jeito: eu aprendo com o tempo.
               </p>
               <div className="chat-suggestions">
                 {[
                   'Quanto posso gastar por dia?',
                   'Quais são meus maiores gastos?',
                   'Como está meu plano de quitação?',
-                  'Quais contas vão vencer?',
+                  'Como importo meu extrato?',
                 ].map((question) => (
                   <button key={question} disabled={busy} onClick={() => void send(question)}>
                     {question}
@@ -130,7 +131,11 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
               return (
                 <article key={message.id} className={`chat-message ${message.role}`}>
                   {message.role === 'assistant' && <Logo />}
-                  <ChatContent content={message.content} />
+                  <ChatContent
+                    content={message.content}
+                    disabled={busy || loading}
+                    onAsk={(asked) => void send(asked)}
+                  />
                   {message.role === 'assistant' ? (
                     <footer className="chat-answer-meta">
                       <time dateTime={message.created_at}>{answeredAt(message.created_at)}</time>
@@ -210,14 +215,25 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
   )
 }
 
-/** Lines like "• Label: value" become indicator tiles; the rest stays as text. */
-function ChatContent({ content }: { content: string }) {
+const topicTitles = new Set(helpTopics.map((topic) => topic.title))
+
+/** Lines like "• Label: value" become indicator tiles; suggested questions become buttons. */
+function ChatContent({
+  content,
+  onAsk,
+  disabled,
+}: {
+  content: string
+  onAsk: (question: string) => void
+  disabled: boolean
+}) {
   const lines = content.split('\n')
   const metrics = lines.flatMap((line) => {
     const match = line.match(/^• (.+?): (.+)$/)
     return match ? [{ label: match[1], value: match[2] }] : []
   })
-  const text = lines.filter((line) => !line.startsWith('• '))
+  const text = lines.filter((line) => !line.startsWith('• ') && !topicTitles.has(line))
+  const suggestions = lines.filter((line) => topicTitles.has(line))
   return (
     <>
       <p>{text[0]}</p>
@@ -230,6 +246,15 @@ function ChatContent({ content }: { content: string }) {
             </div>
           ))}
         </dl>
+      )}
+      {suggestions.length > 0 && (
+        <div className="chat-suggestions chat-answer-suggestions">
+          {suggestions.map((question) => (
+            <button key={question} disabled={disabled} onClick={() => onAsk(question)}>
+              {question}
+            </button>
+          ))}
+        </div>
       )}
       {text.slice(1).map((line) => (
         <p key={line} className="chat-note">

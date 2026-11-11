@@ -78,6 +78,7 @@ export async function deleteAccount(db: D1Database, env: Env, userId: string) {
     db.prepare('DELETE FROM bank_accounts WHERE owner_id=?').bind(userId),
     db.prepare('DELETE FROM bank_connections WHERE owner_id=?').bind(userId),
     db.prepare('DELETE FROM messages WHERE user_id=?').bind(userId),
+    db.prepare('DELETE FROM chat_vocabulary WHERE user_id=?').bind(userId),
     db.prepare('UPDATE invites SET accepted_by=NULL WHERE accepted_by=?').bind(userId),
     db.prepare('DELETE FROM invites WHERE created_by=?').bind(userId),
     db.prepare('DELETE FROM users WHERE id=?').bind(userId),

@@ -2053,3 +2053,7 @@ button.card-payment-choice,
     padding-top: 76px;
   }
 }
+.chat-answer-suggestions {
+  margin: 8px 0 4px;
+  justify-content: flex-start;
+}

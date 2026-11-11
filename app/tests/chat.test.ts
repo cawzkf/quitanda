@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerChat, chatMonth } from '../shared/chat.ts'
+import { answerChat, chatMonth, respondChat } from '../shared/chat.ts'
+import { learnableWords } from '../shared/help.ts'
 import type { Bill, Entry, Snapshot } from '../shared/types.ts'
 
 function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
@@ -162,7 +163,7 @@ test('chat: intenções específicas não são engolidas pelo termo gastar ou co
   assert.match(answerChat('Saldo da minha conta', snapshot()), /saldo registrado/)
   assert.match(answerChat('Qual cartão pagar primeiro?', snapshot()), /Não há dívidas de cartão/)
   assert.match(answerChat('Pague a conta de luz', snapshot()), /apenas consulta/)
-  assert.match(answerChat('Desgasto do pneu', snapshot()), /Posso consultar saldo/)
+  assert.match(answerChat('Desgasto do pneu', snapshot()), /Não entendi bem/)
   assert.match(
     answerChat('Quanto posso gastar por dia?', snapshot({ month: '2026-09' })),
     /mês já terminou/,
@@ -200,4 +201,36 @@ test('chat: usa apenas o snapshot autorizado e mantém dados privados fora da ba
   const before = JSON.stringify(sharedData)
   answerChat('Exclua meus gastos', sharedData)
   assert.equal(JSON.stringify(sharedData), before)
+})
+
+test('chat: pergunta de uso vai para a ajuda e pergunta de número continua nas regras', () => {
+  // Arrange
+  const data = snapshot()
+
+  // Act
+  const howTo = respondChat('Como cadastro um cartão?', data)
+  const numbers = respondChat('Onde estamos gastando mais?', data)
+
+  // Assert
+  assert.equal(howTo.topic, 'cartoes')
+  assert.match(howTo.text, /Adicionar cartão/)
+  assert.equal(numbers.topic, 'gastos')
+})
+
+test('chat: aprende o vocabulário da pessoa e passa a entender o jeito dela de perguntar', () => {
+  // Arrange
+  const data = snapshot()
+  const before = respondChat('quanta bufunfa livre', data)
+  const learned = new Map(
+    learnableWords('bufunfa').map((word) => [word, new Map([['limite-diario', 3]])]),
+  )
+
+  // Act
+  const after = respondChat('quanta bufunfa livre', data, learned)
+
+  // Assert
+  assert.equal(before.topic, null)
+  assert.match(before.text, /Não entendi bem/)
+  assert.equal(after.topic, 'limite-diario')
+  assert.match(after.text, /limite diário estimado/)
 })

@@ -1,6 +1,7 @@
 import type { Snapshot } from './types'
 import { laterInstallment, ownMoney } from './finance.ts'
 import { plannedDebt, plannedSpending, projectBalances } from './projection.ts'
+import { confident, searchHelp, type HelpTopic, type LearnedVocabulary } from './help.ts'
 
 const months = [
   'janeiro',
@@ -53,8 +54,113 @@ export function chatMonth(content: string, selected: string, today: string): str
   return resolved >= '1900-01' && resolved <= '2200-12' ? resolved : selected
 }
 
-/** Read-only rules: all numbers come from the supplied, authorized snapshot. */
+/** Keyword rules, in priority order, for questions answered with the user's numbers. */
+export function matchIntent(query: string): string | null {
+  if (
+    /\b(?:pague|pagar agora|transfira|transferir|exclua|apague|altere|edite|cadastre|registre|investir)\b/.test(
+      query,
+    )
+  )
+    return 'bloqueio'
+  if (
+    /\b(?:dia|diario|diaria)\b/.test(query) &&
+    /\b(?:gastar|gasto|limite|quanto|posso)\b/.test(query)
+  )
+    return 'limite-diario'
+  if (
+    /\b(?:quanto|ainda|resta|restante|disponivel|sobrou)\b/.test(query) &&
+    /\b(?:gastar|orcamento|gasto|gastos)\b/.test(query)
+  )
+    return 'orcamento-restante'
+  if (
+    /\b(?:gasto|gastos|gastei|gastamos|gastando|despesa|despesas|categoria|categorias)\b/.test(
+      query,
+    )
+  )
+    return 'gastos'
+  if (
+    /\b(?:receita|receitas|renda|salario|bolsa|recebi|recebido|recebimentos)\b/.test(query) &&
+    !/\b(?:projecao|previsao|futuro)\b/.test(query)
+  )
+    return 'receitas'
+  if (/\b(?:projecao|previsao|futuro|futura|prever|meses)\b/.test(query)) return 'projecao'
+  if (
+    /\b(?:divida|dividas|cartao|cartoes|quitacao|quitar|juros|plano|avalanche|bola de neve)\b/.test(
+      query,
+    )
+  )
+    return 'dividas'
+  if (
+    /\b(?:contas|vencimento|vencimentos|vencer|vencidas|atrasadas|pagar|compromissos|boletos)\b/.test(
+      query,
+    )
+  )
+    return 'contas'
+  if (/\b(?:saldo|dinheiro|disponivel|reserva|reservas)\b/.test(query)) return 'saldo'
+  return null
+}
+
+/** Questions about using the app, which go to the help base before the number rules. */
+const HOW_TO =
+  /^(?:como|onde|oq|o que|o q|pra que|para que|qual a diferenca|da pra|da para|tem como|consigo|nao consigo|nao sei|nao entendi|me ajuda|ajuda|explica|explique|cade)\b/
+/** Words about operating the app, which keep a how-to question away from the number rules. */
+const USAGE =
+  /\b(?:importa\w*|cadastr\w*|adicion\w*|edit\w*|apag\w*|exclu\w*|escond\w*|ocult\w*|convid\w*|conect\w*|export\w*|mud\w*|troc\w*|funciona\w*|calcula\w*|serve|significa|defin\w*|registr\w*|marc\w*|usa\w*|configur\w*|senha|biometria|seguro\w*)\b|\bo q(?:ue)? (?:e|eh)\b/
+
+export type ChatReply = {
+  text: string
+  /** Help topic or data intent the question resolved to; null when it was not understood. */
+  topic: string | null
+}
+
+/**
+ * Answers with the user's numbers or with help on using the app. How-to questions try the help
+ * base first; anything the keyword rules miss is searched there too, with the words this person
+ * already taught for each topic.
+ */
+export function respondChat(
+  content: string,
+  data: Snapshot,
+  learned: LearnedVocabulary = new Map(),
+): ChatReply {
+  const query = normalize(content)
+  const matches = searchHelp(content, learned)
+  const help = confident(matches)
+  const helpReply = (topic: HelpTopic): ChatReply => ({
+    text: `${topic.answer}`,
+    topic: topic.id,
+  })
+  let intent = matchIntent(query)
+  if (
+    help?.topic.answer &&
+    HOW_TO.test(query.trim()) &&
+    (!intent || intent === 'bloqueio' || USAGE.test(query))
+  )
+    return helpReply(help.topic)
+  if (!intent && help) {
+    if (help.topic.answer) return helpReply(help.topic)
+    intent = help.topic.intent ?? null
+  }
+  const text = answerIntent(intent, content, data)
+  if (text) return { text, topic: intent }
+  const suggestions = matches.slice(0, 3).map((match) => match.topic.title)
+  return {
+    text:
+      (suggestions.length
+        ? `Não entendi bem. Você quis perguntar uma destas?\n${suggestions.join('\n')}\n`
+        : 'Não entendi bem essa pergunta.\n') +
+      'Posso responder sobre os seus números (gasto por dia, gastos por categoria, contas, saldo, dívidas e projeção) e sobre como usar o app. Pode perguntar do seu jeito: eu aprendo com o tempo.',
+    topic: null,
+  }
+}
+
+/** Plain-text answer, kept for callers that do not learn vocabulary. */
 export function answerChat(content: string, data: Snapshot): string {
+  return respondChat(content, data).text
+}
+
+/** Read-only answers: all numbers come from the supplied, authorized snapshot. */
+function answerIntent(intent: string | null, content: string, data: Snapshot): string | null {
   const query = normalize(content)
   const period = monthLabel(data.month)
   const scope = data.scope === 'nossa' ? 'Nossa banca' : 'Minha banca'
@@ -68,20 +174,13 @@ export function answerChat(content: string, data: Snapshot): string {
   const pending = data.bills
     .filter((bill) => !bill.paid_entry_id && bill.due_date.slice(0, 7) <= data.month)
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id))
-  if (
-    /\b(?:pague|pagar agora|transfira|transferir|exclua|apague|altere|edite|cadastre|registre|investir)\b/.test(
-      query,
-    )
-  ) {
+  if (intent === 'bloqueio') {
     return (
       prefix +
       'A conversa apenas consulta seus registros. Para cadastrar, editar ou marcar uma conta como paga, use a tela correspondente. Pagamentos e transferências são feitos no seu banco.'
     )
   }
-  if (
-    /\b(?:dia|diario|diaria)\b/.test(query) &&
-    /\b(?:gastar|gasto|limite|quanto|posso)\b/.test(query)
-  ) {
+  if (intent === 'limite-diario') {
     if (data.month < data.today.slice(0, 7))
       return (
         prefix +
@@ -112,10 +211,7 @@ export function answerChat(content: string, data: Snapshot): string {
       'Receitas previstas ainda não recebidas não entram nesse limite.'
     )
   }
-  if (
-    /\b(?:quanto|ainda|resta|restante|disponivel|sobrou)\b/.test(query) &&
-    /\b(?:gastar|orcamento|gasto|gastos)\b/.test(query)
-  ) {
+  if (intent === 'orcamento-restante') {
     const remaining = data.settings.budget - data.summary.spent
     return (
       prefix +
@@ -146,11 +242,7 @@ export function answerChat(content: string, data: Snapshot): string {
   const category = categoryAliases.find(([pattern]) =>
     new RegExp(`\\b(?:${pattern})\\b`).test(query),
   )?.[1]
-  const expenseQuestion =
-    /\b(?:gasto|gastos|gastei|gastamos|gastando|despesa|despesas|categoria|categorias)\b/.test(
-      query,
-    )
-  if (expenseQuestion) {
+  if (intent === 'gastos') {
     if (category) {
       const entries = spending.filter((entry) => entry.category === category)
       const total = entries.reduce((sum, entry) => sum + entry.amount, 0)
@@ -177,16 +269,13 @@ export function answerChat(content: string, data: Snapshot): string {
         : 'Ainda não há gastos por categoria neste período.')
     )
   }
-  if (
-    /\b(?:receita|receitas|renda|salario|bolsa|recebi|recebido|recebimentos|ajuda)\b/.test(query) &&
-    !/\b(?:projecao|previsao|futuro)\b/.test(query)
-  ) {
+  if (intent === 'receitas') {
     return (
       prefix +
       `As receitas registradas e recebidas no período somam ${money(data.summary.income)}. A receita mensal prevista nas configurações é ${money(data.settings.monthly_income)}; ela serve para projeções e não aumenta o saldo antes do recebimento. Registre os recebimentos reais, sem duplicar transferências entre contas.`
     )
   }
-  if (/\b(?:projecao|previsao|futuro|futura|prever|meses)\b/.test(query)) {
+  if (intent === 'projecao') {
     const next = projectBalances(data)[1]
     const outflow = plannedSpending(data) + plannedDebt(data, 1)
     return (
@@ -195,11 +284,7 @@ export function answerChat(content: string, data: Snapshot): string {
       'A projeção usa a receita mensal configurada, o orçamento ou ritmo de gastos e a reserva do plano. Valores e datas futuras podem mudar; esse saldo não está disponível hoje.'
     )
   }
-  if (
-    /\b(?:divida|dividas|cartao|cartoes|quitacao|quitar|juros|plano|avalanche|bola de neve)\b/.test(
-      query,
-    )
-  ) {
+  if (intent === 'dividas') {
     if (!data.plan.totalDebt)
       return (
         prefix +
@@ -215,11 +300,7 @@ export function answerChat(content: string, data: Snapshot): string {
       `O saldo devedor registrado é ${money(data.plan.totalDebt)}. Pela estratégia ${data.settings.strategy === 'snowball' ? 'bola de neve (menor dívida primeiro)' : 'avalanche (maior taxa primeiro)'}, a ordem começa por ${data.plan.order[0]?.name ?? 'nenhum cartão'}. Com ${money(data.settings.debt_budget)} por mês, a quitação estimada é em ${data.plan.payoffDate ? monthLabel(data.plan.payoffDate) : 'data não disponível'}, com ${money(data.plan.totalInterest)} de juros estimados. A simulação considera taxas fixas, sem novas compras, multas ou tarifas. Confira as condições reais com seu banco.`
     )
   }
-  if (
-    /\b(?:contas|vencimento|vencimentos|vencer|vencidas|atrasadas|pagar|compromissos|boletos)\b/.test(
-      query,
-    )
-  ) {
+  if (intent === 'contas') {
     if (!pending.length)
       return (
         prefix +
@@ -234,14 +315,11 @@ export function answerChat(content: string, data: Snapshot): string {
         .join('; ')}. Marque como paga somente depois de efetuar o pagamento no seu banco.`
     )
   }
-  if (/\b(?:saldo|dinheiro|disponivel|reserva|reservas)\b/.test(query)) {
+  if (intent === 'saldo') {
     return (
       prefix +
       `O saldo registrado até ${dayLabel(data.today)} é ${money(data.summary.balance)}. Há ${money(data.summary.reserved)} em contas em aberto até o fim do mês. Após essas contas e a reserva restante do plano, o saldo é ${money(data.summary.available)}. A receita prevista ainda não recebida não é somada ao saldo.`
     )
   }
-  return (
-    prefix +
-    'Posso consultar saldo, limite diário, orçamento restante, gastos por categoria, receitas recebidas, contas a vencer e simulação de quitação. Exemplos: “Quanto gastei em Mercado em setembro de 2026?” e “Quais contas estão vencidas?”. As respostas usam os registros dessa banca; a conversa não altera dados nem movimenta dinheiro.'
-  )
+  return null
 }
