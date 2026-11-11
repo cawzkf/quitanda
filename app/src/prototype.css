@@ -1921,3 +1921,6 @@ button.card-payment-choice,
   color: var(--text-green);
   background: var(--brand-green-soft);
 }
+.projection-budget {
+  margin-top: 14px;
+}

@@ -5,12 +5,30 @@ export type ProjectionPoint = { month: string; balance: number }
 
 /** Debt payment planned for the month `index` months ahead (1 is next month). */
 function plannedDebt(data: Snapshot, index: number) {
-  return data.plan.months[index - 1]?.payment ?? (data.plan.feasible ? 0 : data.settings.debt_budget)
+  return (
+    data.plan.months[index - 1]?.payment ?? (data.plan.feasible ? 0 : data.settings.debt_budget)
+  )
 }
 
-/** What the current month should end with: available money minus the budget still to spend. */
+/** Whether this month's spending already went past the budget. */
+export function budgetExceeded(data: Snapshot) {
+  return data.settings.budget > 0 && data.summary.spent > data.settings.budget
+}
+
+/** Spending planned for the coming months: the budget as a target, or the pace without one. */
+export function plannedSpending(data: Snapshot) {
+  return data.settings.budget || data.summary.projectedSpending
+}
+
+/** Spending expected this month: the current pace once the budget is blown. */
+export function currentMonthSpending(data: Snapshot) {
+  if (budgetExceeded(data)) return Math.max(data.settings.budget, data.summary.projectedSpending)
+  return plannedSpending(data)
+}
+
+/** What the current month should end with: available money minus the spending still expected. */
 export function monthEndBalance(data: Snapshot) {
-  const spending = data.settings.budget || data.summary.projectedSpending
+  const spending = currentMonthSpending(data)
   return data.summary.available - Math.max(0, spending - data.summary.spent)
 }
 
@@ -22,7 +40,7 @@ export function projectBalances(
   data: Snapshot,
   options: { incomeFactor?: (index: number) => number; extra?: (month: string) => number } = {},
 ): ProjectionPoint[] {
-  const spending = data.settings.budget || data.summary.projectedSpending
+  const spending = plannedSpending(data)
   let balance = monthEndBalance(data) + (options.extra?.(data.month) ?? 0)
   const points = [{ month: data.month, balance }]
   for (let index = 1; index <= 12; index++) {
@@ -89,7 +107,7 @@ export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
   const tightest = (affected.length ? affected : withWish).reduce((min, point) =>
     point.balance < min.balance ? point : min,
   )
-  const spending = data.settings.budget || data.summary.projectedSpending
+  const spending = plannedSpending(data)
   const surplus = data.settings.monthly_income - spending - plannedDebt(data, 1)
   const saved = without.findIndex((point) => point.balance >= wish.price)
   const status =

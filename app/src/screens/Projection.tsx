@@ -13,7 +13,12 @@ import {
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { money, monthLabel, download } from '../lib/money'
-import { paymentsOf, projectBalances } from '../lib/projection'
+import {
+  currentMonthSpending,
+  paymentsOf,
+  plannedSpending,
+  projectBalances,
+} from '../lib/projection'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
 import { BudgetForm } from '../components/FinancialForms'
@@ -24,7 +29,7 @@ export default function Projection() {
   const [scenario, setScenario] = useState<'base' | 'income' | 'saving'>('base')
   const shared = data!.scope === 'nossa'
   const hasAssumptions = data!.settings.monthly_income > 0 || data!.settings.budget > 0
-  const spending = data!.settings.budget || data!.summary.projectedSpending
+  const spending = plannedSpending(data!)
   const simulated = data!.wishes.filter((wish) => wish.simulate)
   const saving = (month: string) => (scenario === 'saving' && month !== data!.month ? 50000 : 0)
   const incomeFactor = (index: number) => (scenario === 'income' && index <= 3 ? 0.8 : 1)
@@ -98,6 +103,7 @@ export default function Projection() {
                 {data!.settings.budget ? 'o orçamento informados' : 'os gastos estimados'}, sem
                 novas dívidas.
               </p>
+              {data!.settings.budget > 0 && <BudgetMeter />}
               <div className="projection-chips">
                 <div>
                   <span>Dívidas zeradas</span>
@@ -222,5 +228,42 @@ export default function Projection() {
       )}
       {budget && <BudgetForm onClose={() => setBudget(false)} />}
     </>
+  )
+}
+
+/** Month budget bar, styled like the category limits; once blown, this month is projected at the current pace. */
+function BudgetMeter() {
+  const { data } = useApp()
+  const { budget } = data!.settings
+  const { spent } = data!.summary
+  const pace = currentMonthSpending(data!)
+  const remaining = budget - spent
+  const severity = remaining < 0 ? 'over' : spent >= budget * 0.9 ? 'near' : 'ok'
+  return (
+    <div className={`spending-limit projection-budget ${severity}`}>
+      <div className="spending-limit-heading">
+        <strong>Orçamento do mês</strong>
+        <span className="spending-limit-status">
+          {remaining < 0 ? 'Passou ' : 'Faltam '}
+          {money(Math.abs(remaining))}
+        </span>
+      </div>
+      <div
+        className="spending-limit-track"
+        role="meter"
+        aria-label="Orçamento do mês"
+        aria-valuemin={0}
+        aria-valuemax={budget}
+        aria-valuenow={Math.min(spent, budget)}
+        aria-valuetext={`${money(spent)} de ${money(budget)}`}
+      >
+        <span style={{ width: `${Math.min(100, (spent / budget) * 100)}%` }} />
+      </div>
+      <p>
+        {money(spent)} de {money(budget)}
+        {remaining < 0 &&
+          `. O orçamento estourou: este mês a projeção usa o ritmo atual de ${money(pace)}; nos próximos, volta ao orçamento.`}
+      </p>
+    </div>
   )
 }
