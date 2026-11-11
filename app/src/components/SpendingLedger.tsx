@@ -102,6 +102,14 @@ export function SpendingLedger({
                   {source && <span>· {source}</span>}
                   {item.bank_account_id && <span>· Banco conectado</span>}
                   {item.bank_pending ? <span className="spending-pending">Pendente</span> : null}
+                  {item.one_off ? (
+                    <span
+                      className="spending-installment"
+                      title="Gasto pontual: não entra no ritmo usado pela projeção."
+                    >
+                      Pontual
+                    </span>
+                  ) : null}
                   {item.installment && (
                     <span
                       className="spending-installment"

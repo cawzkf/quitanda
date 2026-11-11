@@ -60,6 +60,18 @@ export async function spendingRoutes(context: AuthorizedContext): Promise<Respon
     await db.batch(statements)
     return json({ ok: true })
   }
+  const oneOff = path.match(/^\/api\/entries\/([^/]+)\/one-off$/)
+  if (oneOff && method === 'PATCH') {
+    const entry = await owned(db, 'entries', oneOff[1], user.id)
+    if (entry.kind !== 'expense')
+      throw new HttpError(400, 'Só gastos podem ser marcados como pontuais.')
+    const body = await readBody(request)
+    await db
+      .prepare('UPDATE entries SET one_off=? WHERE id=? AND owner_id=?')
+      .bind(body.one_off ? 1 : 0, entry.id, user.id)
+      .run()
+    return json({ ok: true })
+  }
   const match = path.match(/^\/api\/entries\/([^/]+)\/category$/)
   if (match && method === 'PATCH') {
     const entry = await owned(db, 'entries', match[1], user.id)

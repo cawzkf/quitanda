@@ -163,7 +163,12 @@ export function calculateSummary(
     .forEach((entry) =>
       categoryTotals.set(entry.category, (categoryTotals.get(entry.category) ?? 0) + entry.amount),
     )
-  const projectedSpending = elapsed ? Math.round((spent / elapsed) * totalDays) : 0
+  const oneOff = current
+    .filter((entry) => entry.one_off && budgetSpending(entry))
+    .reduce((n, entry) => n + entry.amount, 0)
+  const projectedSpending = elapsed
+    ? Math.round(((spent - oneOff) / elapsed) * totalDays) + oneOff
+    : 0
   return {
     balance,
     income,

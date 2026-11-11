@@ -459,3 +459,16 @@ test('desejos: mês já negativo sem o desejo não vira "não cabe" por culpa de
   assert.equal(verdict.tightest.balance, -40000)
   assert.notEqual(verdict.status, 'no')
 })
+
+test('ritmo: gasto pontual conta no mês uma vez e não é projetado pelos outros dias', () => {
+  // Arrange
+  const routine = entry('expense', 10_000, 'Mercado', '2026-10-05')
+  const course = { ...entry('expense', 90_000, 'Educação', '2026-10-05'), one_off: 1 }
+
+  // Act
+  const summary = calculateSummary([routine, course], [], settings, '2026-10', '2026-10-10')
+
+  // Assert
+  assert.equal(summary.spent, 100_000)
+  assert.equal(summary.projectedSpending, Math.round((10_000 / 10) * 31) + 90_000)
+})

@@ -42,6 +42,8 @@ export type Entry = {
   bank_pending?: number
   /** Card installment such as "3/10"; from the second one on it is charged in its bill month. */
   installment?: string | null
+  /** 1 marks a one-off expense: it counts in the month but not in the spending pace. */
+  one_off?: number
 }
 export type CategoryLimit = { category: string; amount: number }
 export type Bill = {

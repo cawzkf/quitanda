@@ -39,19 +39,30 @@ export function EntryForm({
         submitLabel="Salvar lançamento"
         onCancel={onClose}
         onSubmit={async (form) => {
+          let id = entry?.id
           if (entry?.bank_account_id) {
             await mutate(`/entries/${entry.id}/category`, 'PATCH', {
               category: value(form, 'category'),
             })
-          } else
-            await mutate(entry ? `/entries/${entry.id}` : '/entries', entry ? 'PATCH' : 'POST', {
-              kind: value(form, 'kind'),
-              description: value(form, 'description'),
-              amount: cents(value(form, 'amount')),
-              date: value(form, 'date'),
-              category: value(form, 'category'),
-              card_id: value(form, 'card_id') || null,
-            })
+          } else {
+            const saved = await mutate<{ id?: string }>(
+              entry ? `/entries/${entry.id}` : '/entries',
+              entry ? 'PATCH' : 'POST',
+              {
+                kind: value(form, 'kind'),
+                description: value(form, 'description'),
+                amount: cents(value(form, 'amount')),
+                date: value(form, 'date'),
+                category: value(form, 'category'),
+                card_id: value(form, 'card_id') || null,
+              },
+            )
+            id ??= saved?.id
+          }
+          const expense = (entry?.bank_account_id ? entry.kind : value(form, 'kind')) === 'expense'
+          const oneOff = form.get('one_off') === 'on'
+          if (id && expense && oneOff !== Boolean(entry?.one_off))
+            await mutate(`/entries/${id}/one-off`, 'PATCH', { one_off: oneOff })
           notify('Lançamento salvo.')
           onClose()
         }}
@@ -134,6 +145,12 @@ export function EntryForm({
             ))}
           </select>
         </Field>
+        {(entry?.kind ?? kind) === 'expense' && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="one_off" defaultChecked={Boolean(entry?.one_off)} />
+            Gasto pontual: conta no mês, mas não no ritmo usado pela projeção
+          </label>
+        )}
       </AsyncForm>
     </Modal>
   )
