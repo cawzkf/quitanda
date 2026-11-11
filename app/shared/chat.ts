@@ -1,5 +1,6 @@
 import type { Snapshot } from './types'
 import { laterInstallment, ownMoney } from './finance.ts'
+import { plannedDebt, plannedSpending, projectBalances } from './projection.ts'
 
 const months = [
   'janeiro',
@@ -186,12 +187,11 @@ export function answerChat(content: string, data: Snapshot): string {
     )
   }
   if (/\b(?:projecao|previsao|futuro|futura|prever|meses)\b/.test(query)) {
-    const next = data.summary.projection[0]
+    const next = projectBalances(data)[1]
+    const outflow = plannedSpending(data) + plannedDebt(data, 1)
     return (
       prefix +
-      (next
-        ? `Na projeção de ${monthLabel(next.month)}, a receita prevista é ${money(next.income)}, as saídas previstas são ${money(next.spending)} e o saldo estimado é ${money(next.balance)}. `
-        : 'Ainda não há projeção disponível. ') +
+      `Na projeção de ${monthLabel(next.month)}, a receita prevista é ${money(data.settings.monthly_income)}, as saídas previstas são ${money(outflow)} e o saldo estimado é ${money(next.balance)}. ` +
       'A projeção usa a receita mensal configurada, o orçamento ou ritmo de gastos e a reserva do plano. Valores e datas futuras podem mudar; esse saldo não está disponível hoje.'
     )
   }

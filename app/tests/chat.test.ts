@@ -33,7 +33,6 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
       monthRatio: 19 / 31,
       projectedSpending: 0,
       categories: [],
-      projection: [{ month: '2026-11', income: 370000, spending: 220000, balance: 220000 }],
     },
     plan: {
       months: [],

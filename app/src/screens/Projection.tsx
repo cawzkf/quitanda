@@ -18,7 +18,7 @@ import {
   paymentsOf,
   plannedSpending,
   projectBalances,
-} from '../lib/projection'
+} from '../../shared/projection'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
 import { BudgetForm } from '../components/FinancialForms'

@@ -137,7 +137,6 @@ export type Summary = {
   monthRatio: number
   projectedSpending: number
   categories: { name: string; amount: number }[]
-  projection: { month: string; income: number; spending: number; balance: number }[]
 }
 export type Snapshot = {
   user: User

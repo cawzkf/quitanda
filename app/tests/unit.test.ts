@@ -381,7 +381,7 @@ test('a purchase after the previous closing goes to the bill still open', () => 
 
 test('desejos: sobra desconta a reserva de dívidas e o mês atual termina sem o orçamento restante', async () => {
   // Arrange
-  const { evaluateWish } = await import('../src/lib/projection.ts')
+  const { evaluateWish } = await import('../shared/projection.ts')
   const data = {
     month: '2026-11',
     settings: { monthly_income: 390000, budget: 80000, debt_budget: 250000 },
@@ -416,7 +416,7 @@ test('desejos: sobra desconta a reserva de dívidas e o mês atual termina sem o
 test('projeção: orçamento estourado usa o ritmo atual só no mês corrente', async () => {
   // Arrange
   const { currentMonthSpending, plannedSpending, monthEndBalance } =
-    await import('../src/lib/projection.ts')
+    await import('../shared/projection.ts')
   const data = {
     settings: { budget: 90000, monthly_income: 340000 },
     summary: { spent: 123606, projectedSpending: 370818, available: 50186, income: 174663 },

@@ -1,10 +1,10 @@
-import type { Snapshot, Wish } from '../../shared/types'
-import { shiftMonth } from './spending.ts'
+import type { Snapshot, Wish } from './types'
+import { addMonths } from './finance.ts'
 
 export type ProjectionPoint = { month: string; balance: number }
 
 /** Debt payment planned for the month `index` months ahead (1 is next month). */
-function plannedDebt(data: Snapshot, index: number) {
+export function plannedDebt(data: Snapshot, index: number) {
   return (
     data.plan.months[index - 1]?.payment ?? (data.plan.feasible ? 0 : data.settings.debt_budget)
   )
@@ -45,7 +45,7 @@ export function projectBalances(
   let balance = monthEndBalance(data) + (options.extra?.(data.month) ?? 0)
   const points = [{ month: data.month, balance }]
   for (let index = 1; index <= 12; index++) {
-    const month = shiftMonth(data.month, index)
+    const month = addMonths(data.month, index)
     const debt = plannedDebt(data, index)
     const income = Math.round(data.settings.monthly_income * (options.incomeFactor?.(index) ?? 1))
     balance += income - spending - debt + (options.extra?.(month) ?? 0)
@@ -72,7 +72,7 @@ export function wishPayments(wish: Wish) {
   if (!wish.card_id && wish.installments <= 1) return payments.set(month, wish.price)
   const installment = wishInstallment(wish)
   for (let index = 1; index <= wish.installments; index++)
-    payments.set(shiftMonth(month, index), installment)
+    payments.set(addMonths(month, index), installment)
   return payments
 }
 

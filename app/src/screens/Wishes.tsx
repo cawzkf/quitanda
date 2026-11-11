@@ -11,7 +11,7 @@ import { AsyncForm, Field } from '../components/ui/Forms'
 import { DateField } from '../components/ui/DateField'
 import { cents, inputMoney, money } from '../lib/money'
 import { value } from '../lib/form'
-import { evaluateWish, type WishVerdict } from '../lib/projection'
+import { evaluateWish, type WishVerdict } from '../../shared/projection'
 
 const monthName = (month: string) =>
   new Date(`${month}-01T12:00:00Z`).toLocaleDateString('pt-BR', {

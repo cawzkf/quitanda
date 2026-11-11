@@ -163,19 +163,7 @@ export function calculateSummary(
     .forEach((entry) =>
       categoryTotals.set(entry.category, (categoryTotals.get(entry.category) ?? 0) + entry.amount),
     )
-  const projection: Summary['projection'] = []
-  let projectedBalance = balance
   const projectedSpending = elapsed ? Math.round((spent / elapsed) * totalDays) : 0
-  const expectedSpending = settings.budget || projectedSpending
-  for (let i = 1; i <= 6; i++) {
-    projectedBalance += settings.monthly_income - expectedSpending - settings.debt_budget
-    projection.push({
-      month: addMonths(month, i),
-      income: settings.monthly_income,
-      spending: expectedSpending + settings.debt_budget,
-      balance: projectedBalance,
-    })
-  }
   return {
     balance,
     income,
@@ -189,7 +177,6 @@ export function calculateSummary(
     categories: [...categoryTotals]
       .map(([name, amount]) => ({ name, amount }))
       .sort((a, b) => b.amount - a.amount),
-    projection,
   }
 }
 

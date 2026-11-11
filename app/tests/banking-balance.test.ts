@@ -37,7 +37,6 @@ test('saldo bancário: saldo atual substitui base antiga e não soma novamente o
   assert.equal(summary.balance, 92_000)
   assert.equal(summary.income, 100_000)
   assert.equal(summary.spent, 23_000)
-  assert.equal(summary.projection[0].balance, 292_000)
 })
 
 test('saldo bancário zero e cheque especial não recuperam saldo inicial antigo', () => {
