@@ -306,7 +306,6 @@
   text-align: center;
   font-size: 14px;
   font-weight: 650;
-  text-transform: capitalize;
   color: var(--text-primary);
 }
 .date-calendar header button {
@@ -404,7 +403,6 @@
 .month-field {
   width: 100%;
   text-align: left;
-  text-transform: capitalize;
   min-height: 40px;
   padding-right: 10px;
 }
@@ -1460,7 +1458,6 @@ button.card-payment-choice,
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
-  text-transform: capitalize;
 }
 .spending-month .spending-month-trigger[data-hovered] {
   background: var(--surface-hover);
@@ -1955,4 +1952,12 @@ button.card-payment-choice,
 }
 .spending-open:hover strong {
   text-decoration: underline;
+}
+/* Month labels read "Novembro de 2026": only the first letter goes up. */
+.date-calendar header h2::first-letter,
+.month-field .date-input::first-letter {
+  text-transform: uppercase;
+}
+.month-field .date-input {
+  display: inline-block;
 }

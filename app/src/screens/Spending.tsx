@@ -230,7 +230,7 @@ export default function Spending() {
               label="Mês dos lançamentos"
               className="spending-month-trigger"
             >
-              {monthLabel(month)}
+              {monthLabel(month).replace(/^./, (letter) => letter.toUpperCase())}
             </MonthPicker>
             <button
               aria-label="Próximo mês"
