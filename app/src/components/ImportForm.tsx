@@ -3,6 +3,7 @@ import { Upload, FileDown } from 'lucide-react'
 import { categories } from '../../shared/types'
 import { identifyImportRows, importIdentity } from '../../shared/importIdentity'
 import { parseCsv, type ImportEntry } from '../lib/csv'
+import { decodeOfx, parseOfx } from '../lib/import/ofx'
 import { download, money } from '../lib/money'
 import { useApp } from '../state/useApp'
 import { useBanca } from '../state/bancaContext'
@@ -17,7 +18,9 @@ const BATCH = 500
 async function readFile(file: File, signal: AbortSignal) {
   const parsed = /\.pdf$/i.test(file.name)
     ? await (await import('../lib/import/pdf')).readPdfStatement(file, signal)
-    : parseCsv(await file.text())
+    : /\.ofx$/i.test(file.name)
+      ? parseOfx(decodeOfx(new Uint8Array(await file.arrayBuffer())))
+      : parseCsv(await file.text())
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')
@@ -61,13 +64,14 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
     }
     for (const file of files) {
       const isPdf = /\.pdf$/i.test(file.name)
-      if (!isPdf && !/\.csv$/i.test(file.name)) {
-        setError(`${file.name}: escolha um extrato PDF do Nubank ou um arquivo CSV.`)
+      const isOfx = /\.ofx$/i.test(file.name)
+      if (!isPdf && !isOfx && !/\.csv$/i.test(file.name)) {
+        setError(`${file.name}: escolha um extrato OFX, um PDF do Nubank ou um arquivo CSV.`)
         return
       }
-      if (file.size > (isPdf ? 5_000_000 : 512_000)) {
+      if (file.size > (isPdf ? 5_000_000 : isOfx ? 1_000_000 : 512_000)) {
         setError(
-          `${file.name}: ${isPdf ? 'use um PDF com até 5 MB e 30 páginas.' : 'use um CSV com até 500 KB.'}`,
+          `${file.name}: ${isPdf ? 'use um PDF com até 5 MB e 30 páginas.' : isOfx ? 'use um OFX com até 1 MB.' : 'use um CSV com até 500 KB.'}`,
         )
         return
       }
@@ -149,8 +153,9 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
     <Modal title="Importar extrato" onClose={onClose} wide>
       <div className="form-stack">
         <p className="muted">
-          Use um extrato de conta do Nubank em PDF ou um CSV no modelo da Quitanda. O arquivo é lido
-          no seu navegador; somente os lançamentos que você confirmar são enviados ao servidor.
+          Use o extrato em OFX, que quase todo banco exporta, um extrato de conta do Nubank em PDF
+          ou um CSV no modelo da Quitanda. O arquivo é lido no seu navegador; somente os lançamentos
+          que você confirmar são enviados ao servidor.
         </p>
         <Button
           onPress={() =>
@@ -169,16 +174,17 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
           <strong>
             {reading
               ? 'Lendo e conferindo o extrato…'
-              : filename || 'Escolha um ou mais extratos PDF ou CSV'}
+              : filename || 'Escolha um ou mais extratos OFX, PDF ou CSV'}
           </strong>
           <span>
-            PDF Nubank: até 5 MB · CSV: até 500 KB e 500 lançamentos · até {MAX_FILES} arquivos
+            OFX: até 1 MB · PDF Nubank: até 5 MB · CSV: até 500 KB · até 500 lançamentos e{' '}
+            {MAX_FILES} arquivos
           </span>
           <input
             type="file"
             multiple
             aria-label="Arquivos do extrato"
-            accept=".csv,text/csv,.pdf,application/pdf"
+            accept=".ofx,application/x-ofx,.csv,text/csv,.pdf,application/pdf"
             disabled={busy}
             onChange={(event) => void read([...(event.target.files ?? [])])}
           />

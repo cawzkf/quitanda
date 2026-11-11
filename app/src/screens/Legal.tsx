@@ -88,7 +88,7 @@ function Privacy() {
         </p>
       </Section>
 
-      <Section title="3. Extratos em PDF e CSV">
+      <Section title="3. Extratos em OFX, PDF e CSV">
         <p>
           O arquivo que você importa é lido no seu próprio navegador. Só os lançamentos que você
           confirmar são enviados ao servidor. O arquivo em si não é enviado nem guardado.
@@ -248,9 +248,9 @@ function Terms() {
 
       <Section title="3. Planos e preços">
         <p>
-          O uso com lançamentos manuais e importação de extratos em PDF e CSV é gratuito. A conexão
-          automática com bancos pelo Open Finance poderá ser oferecida por assinatura. Preço e
-          condições serão informados antes de qualquer cobrança, e nada será cobrado sem a sua
+          O uso com lançamentos manuais e importação de extratos em OFX, PDF e CSV é gratuito. A
+          conexão automática com bancos pelo Open Finance poderá ser oferecida por assinatura. Preço
+          e condições serão informados antes de qualquer cobrança, e nada será cobrado sem a sua
           contratação.
         </p>
       </Section>
