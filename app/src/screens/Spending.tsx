@@ -371,6 +371,7 @@ export default function Spending() {
                   selecting={selecting}
                   selected={selected}
                   onToggle={toggle}
+                  onOpen={setEditing}
                 />
               </>
             )}

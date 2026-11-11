@@ -20,8 +20,11 @@ export function SpendingLedger({
   selecting = false,
   selected,
   onToggle,
+  onOpen,
 }: {
   entries: Entry[]
+  /** Opens an own entry for editing when its description is tapped outside selection mode. */
+  onOpen?: (entry: Entry) => void
   /** In selection mode, own entries get a checkbox and the row toggles it. */
   selecting?: boolean
   selected?: Set<string>
@@ -94,7 +97,18 @@ export function SpendingLedger({
               )}
               <CategoryIcon category={suggestion ?? item.category} />
               <div className="spending-description">
-                <strong>{item.description}</strong>
+                {onOpen && own && !selecting ? (
+                  <button
+                    type="button"
+                    className="spending-open"
+                    title="Editar lançamento"
+                    onClick={() => onOpen(item)}
+                  >
+                    <strong>{item.description}</strong>
+                  </button>
+                ) : (
+                  <strong>{item.description}</strong>
+                )}
                 <div className="spending-meta">
                   <span className={unclassified(item) ? 'spending-category-pending' : ''}>
                     {categoryLabel(item.category)}

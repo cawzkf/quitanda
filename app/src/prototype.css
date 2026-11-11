@@ -1587,7 +1587,8 @@ button.card-payment-choice,
   min-width: 0;
   flex: 1;
 }
-.spending-description > strong {
+.spending-description > strong,
+.spending-open > strong {
   display: block;
   font-weight: 600;
   font-size: 13px;
@@ -1945,4 +1946,13 @@ button.card-payment-choice,
 }
 .plan-scope-note {
   margin-bottom: 16px;
+}
+.spending-open {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.spending-open:hover strong {
+  text-decoration: underline;
 }
