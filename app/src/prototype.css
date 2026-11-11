@@ -627,10 +627,12 @@
   }
 }
 .wish-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-  gap: 16px;
-  align-items: start;
+  columns: 420px;
+  column-gap: 16px;
+}
+.wish-grid > .wish-card {
+  break-inside: avoid;
+  margin-bottom: 16px;
 }
 .wish-card {
   display: grid;

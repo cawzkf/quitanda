@@ -67,7 +67,8 @@ const CUSHION = 20000
 
 export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
   const installment = wishInstallment(wish)
-  const total = wish.installments <= 1 ? wish.price : installment * wish.installments
+  const total =
+    wish.installments <= 1 || !wish.monthly_rate ? wish.price : installment * wish.installments
   const card = data.cards.find((item) => item.id === wish.card_id)
   const available = card && card.credit_limit ? card.credit_limit - card.debt : null
   const limit = available === null ? null : { available, gap: Math.max(0, wish.price - available) }
