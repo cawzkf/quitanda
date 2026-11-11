@@ -2286,3 +2286,20 @@ select {
 [role='dialog']:focus-visible {
   outline: none;
 }
+/* Keeps the actions in reach when a long form scrolls inside the modal. */
+.modal:not(.side-panel) .form-actions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  margin: 5px -24px -24px;
+  padding: 12px 24px 24px;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-default);
+}
+@media (max-width: 760px) {
+  .modal:not(.side-panel) .form-actions {
+    bottom: calc(-25px - env(safe-area-inset-bottom));
+    margin: 5px -20px calc(-25px - env(safe-area-inset-bottom));
+    padding: 12px 20px calc(25px + env(safe-area-inset-bottom));
+  }
+}
