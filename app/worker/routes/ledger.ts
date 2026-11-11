@@ -34,6 +34,9 @@ async function wishFields(
     link,
     note,
     body.simulate === true ? 1 : 0,
+    installments > 1 && body.cash_price !== null && body.cash_price !== undefined
+      ? amount(body, 'cash_price', 1)
+      : null,
   ] as const
 }
 /** Optional statement closing day; purchases after it go to the next bill. */
@@ -266,7 +269,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
     const wishId = id()
     await db
       .prepare(
-        'INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,card_id,target_date,link,note,simulate) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO wishes(id,owner_id,space_id,name,price,installments,monthly_rate,card_id,target_date,link,note,simulate,cash_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
       )
       .bind(wishId, user.id, info.spaceId, ...(await wishFields(context, body)))
       .run()
@@ -292,7 +295,7 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
       const body = await readBody(request)
       await db
         .prepare(
-          'UPDATE wishes SET name=?,price=?,installments=?,monthly_rate=?,card_id=?,target_date=?,link=?,note=?,simulate=? WHERE id=? AND owner_id=?',
+          'UPDATE wishes SET name=?,price=?,installments=?,monthly_rate=?,card_id=?,target_date=?,link=?,note=?,simulate=?,cash_price=? WHERE id=? AND owner_id=?',
         )
         .bind(
           ...(await wishFields(context, body, {

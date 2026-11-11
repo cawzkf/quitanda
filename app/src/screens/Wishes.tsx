@@ -12,6 +12,7 @@ import { DateField } from '../components/ui/DateField'
 import { cents, inputMoney, money } from '../lib/money'
 import { value } from '../lib/form'
 import { evaluateWish, type WishVerdict } from '../../shared/projection'
+import { cashOrInstallments } from '../../shared/rates'
 
 const monthName = (month: string) =>
   new Date(`${month}-01T12:00:00Z`).toLocaleDateString('pt-BR', {
@@ -231,6 +232,13 @@ function WishCard({
             </span>
           </li>
         )}
+        {wish.installments > 1 && wish.cash_price ? (
+          <HiddenInterest
+            cashPrice={wish.cash_price}
+            installment={verdict.installment}
+            count={wish.installments}
+          />
+        ) : null}
         <li data-ok={verdict.tightest.balance >= 0}>
           <strong>Mês mais apertado</strong>
           <span>
@@ -299,11 +307,13 @@ function WishForm({
         onCancel={onClose}
         onSubmit={async (form) => {
           const rate = value(form, 'monthly_rate')
+          const cash = value(form, 'cash_price')
           await mutate(wish ? `/wishes/${wish.id}` : '/wishes', wish ? 'PATCH' : 'POST', {
             name: value(form, 'name'),
             price: cents(value(form, 'price')),
             installments: split ? Number(value(form, 'installments')) : 1,
             monthly_rate: split && rate ? cents(rate) : 0,
+            cash_price: split && cash ? cents(cash) : null,
             card_id: value(form, 'card_id') || null,
             target_date: value(form, 'target_date'),
             link: value(form, 'link'),
@@ -375,6 +385,17 @@ function WishForm({
                 defaultValue={wish?.monthly_rate ? inputMoney(wish.monthly_rate) : undefined}
               />
             </Field>
+            <Field
+              label="Preço à vista (R$, opcional)"
+              hint="Com ele, a Quitanda mostra os juros escondidos no parcelamento."
+            >
+              <input
+                name="cash_price"
+                inputMode="decimal"
+                placeholder="Ex.: 2.700,00"
+                defaultValue={wish?.cash_price ? inputMoney(wish.cash_price) : undefined}
+              />
+            </Field>
           </div>
         )}
         <Field label="Cartão">
@@ -406,5 +427,41 @@ function WishForm({
         </Field>
       </AsyncForm>
     </Modal>
+  )
+}
+
+const percent = (rate: number) =>
+  `${(rate * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`
+
+/** Interest hidden in an installment offer compared with the cash price, and when splitting pays off. */
+function HiddenInterest({
+  cashPrice,
+  installment,
+  count,
+}: {
+  cashPrice: number
+  installment: number
+  count: number
+}) {
+  const result = cashOrInstallments(cashPrice, installment, count)
+  if (!result.savings)
+    return (
+      <li data-ok>
+        <strong>À vista ou parcelado</strong>
+        <span>
+          Sem desconto à vista: parcelar não custa nada a mais, e o dinheiro fica rendendo com você.
+        </span>
+      </li>
+    )
+  return (
+    <li data-ok={false}>
+      <strong>Juros escondidos</strong>
+      <span>
+        Contra {money(cashPrice)} à vista, as {count} parcelas embutem {percent(result.monthlyRate)}{' '}
+        ao mês ({percent(result.yearlyRate)} ao ano). À vista você economiza {money(result.savings)}
+        . Parcelar só compensa se o seu dinheiro guardado render mais que{' '}
+        {percent(result.monthlyRate)} ao mês.
+      </span>
+    </li>
   )
 }

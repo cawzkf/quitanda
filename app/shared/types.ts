@@ -98,6 +98,8 @@ export type Wish = {
   /** 1 means paying at once. */
   installments: number
   monthly_rate: number
+  /** Price when paying at once, to reveal the interest hidden in "no interest" installments. */
+  cash_price?: number | null
   card_id: string | null
   target_date: string
   link: string
