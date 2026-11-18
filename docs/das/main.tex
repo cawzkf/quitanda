@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software: Projeto}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.16}
+\versao{Versão 1.17}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -613,7 +613,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 112 testes: 111 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 113 testes: 112 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -638,6 +638,30 @@ A suíte automatizada tem 112 testes: 111 aprovados, nenhuma falha e 1 opcional,
 \label{fig:testes}
 \end{figure}
 
+\subsection{Teste de carga}
+\label{sec:carga}
+
+O teste usou uma instância isolada, com banco próprio e dados fictícios: 500 pessoas, 500 mil lançamentos, cartões, contas, desejos e limites, em um banco de 130 MB. A carga combinou 62\% de consultas ao mês atual, 10\% a meses anteriores, 10\% às conexões, 8\% às mensagens e 10\% de novos lançamentos, em etapas de 20 segundos. O ambiente foi um AMD Ryzen 7 7435HS com 16 GB de memória, com cliente e servidor na mesma máquina.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\cab{Req./s} & \cab{p50} & \cab{p95} & \cab{p99} & \cab{CPU} & \cab{RAM} & \cab{Erros} \\
+\midrule
+10 & 26 ms & 53 ms & 67 ms & 6\% & 74 MB & 0\% \\
+25 & 22 ms & 128 ms & 240 ms & 14\% & 77 MB & 0\% \\
+50 & 21 ms & 176 ms & 274 ms & 21\% & 85 MB & 0\% \\
+100 & 64 ms & 697 ms & 873 ms & 38\% & 116 MB & 0\% \\
+150 & 1.353 ms & 8.237 ms & 10.523 ms & 44\% & 135 MB & 6,7\% \\
+\bottomrule
+\end{tabular}
+\caption{Resultado do teste de carga. CPU em percentual de um núcleo.}
+\label{tab:carga}
+\end{table}
+
+A meta de 500 ms no percentil 95 (RNF10) foi atendida até 50 requisições por segundo e deixou de ser atendida em 100. O teste revelou que a consulta mensal escolhia um índice inadequado: antes da correção, o percentil 95 chegava a 8,8 segundos com 10 requisições por segundo. O índice \texttt{entries\_owner\_scope} resolveu esse gargalo. O limite seguinte é a escrita confirmada em disco, pois a CPU ficou abaixo de 50\% durante a saturação. O login, propositalmente custoso por causa do scrypt, teve percentil 95 de 236 ms com uma tentativa por vez e 506 ms com cinco simultâneas. Estes números não substituem uma medição no servidor de produção, com HTTPS e rede real.
+
 % ===========================================================================
 \section{Riscos e restrições}
 
@@ -655,7 +679,7 @@ R04 & Proteção de dados em repouso e redundância de backups antes de dados re
 \end{tabularx}
 \end{table}
 
-\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais do agregador, por isso fica restrito a uma lista de e-mails confirmados. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Desempenho e custo em carga real ainda serão medidos.
+\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais do agregador, por isso fica restrito a uma lista de e-mails confirmados. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. O desempenho foi medido em ambiente isolado (Seção~\ref{sec:carga}); falta repetir a medição no servidor de produção e avaliar o custo.
 
 % ===========================================================================
 \section{Roteiro de demonstração}
@@ -816,7 +840,7 @@ QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
 \begin{enumerate}[leftmargin=1.6em]
   \item Concluir a migração de infraestrutura, com volume cifrado, chave em serviço de gerência de chaves e redundância de backups cifrados fora do servidor.
   \item Preparar a participação direta no Open Finance como instituição receptora, assumindo OAuth2 com PKCE no perfil FAPI, mTLS e certificados do diretório (Seção~\ref{sec:guia}).
-  \item Medir desempenho e uso de recursos com carga representativa.
+  \item Repetir o teste de carga no servidor de produção, com HTTPS e rede real, e reduzir o custo das escritas por requisição.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
 

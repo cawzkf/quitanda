@@ -8,13 +8,13 @@
 
 Organização financeira pessoal e do casal com Open Finance, consentimento do titular e cálculos sem dupla contagem.
 
-[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [DAS do Projeto (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf)
+[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [DAS do Projeto (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.17.pdf)
 
 ![Open Finance](https://img.shields.io/badge/Open%20Finance-Pluggy-2E7D4F)
 ![LGPD](https://img.shields.io/badge/LGPD-por%20design-1F5736)
 ![React](https://img.shields.io/badge/React-19-D9661F)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-D9661F)
-![Testes](https://img.shields.io/badge/testes-111%20aprovados-2E7D4F)
+![Testes](https://img.shields.io/badge/testes-112%20aprovados-2E7D4F)
 
 </div>
 
@@ -159,7 +159,7 @@ flowchart TB
 | Arquivos lidos no navegador | Upload ao servidor | Menos dado sensível no servidor e nenhum arquivo armazenado. |
 | Servidor próprio | Só plataforma gerenciada | Dados e operação sob controle próprio, com Cloudflare mantida como alternativa. |
 
-Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf).
+Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.17.pdf).
 
 ## 5. Lógica de negócio e contratos inteligentes
 
@@ -377,15 +377,29 @@ npm run format:check
 
 | Verificação | Situação |
 | --- | --- |
-| Testes automatizados | 112 no total: 111 aprovados e 1 opcional, que depende de um extrato real |
+| Testes automatizados | 113 no total: 112 aprovados e 1 opcional, que depende de um extrato real |
 | Cenários de navegador | 24 declarados, executados com `npm run test:e2e` |
 | Roteiro manual | QA-01 a QA-14 no DAS |
+
+### Teste de carga
+
+Executado em instância isolada, com 500 pessoas e 500 mil lançamentos fictícios. A carga mistura leituras do mês, histórico, conexões, mensagens e 10% de novos lançamentos.
+
+| Requisições por segundo | p50 | p95 | p99 | CPU (1 núcleo) | RAM | Erros |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 26 ms | 53 ms | 67 ms | 6% | 74 MB | 0% |
+| 25 | 22 ms | 128 ms | 240 ms | 14% | 77 MB | 0% |
+| 50 | 21 ms | **176 ms** | 274 ms | 21% | 85 MB | 0% |
+| 100 | 64 ms | 697 ms | 873 ms | 38% | 116 MB | 0% |
+| 150 | 1.353 ms | 8.237 ms | 10.523 ms | 44% | 135 MB | 6,7% |
+
+A meta de 500 ms no p95 foi atendida até **50 requisições por segundo**. O teste encontrou uma consulta sem o índice adequado: antes da correção, o p95 chegava a 8,8 s com 10 requisições por segundo. O próximo limite é a escrita em disco. Os resultados vêm de um Ryzen 7 7435HS com 16 GB, com cliente e servidor na mesma máquina, e ainda precisam ser repetidos no servidor de produção.
 
 ## 11. Documentação
 
 | Documento | Conteúdo |
 | --- | --- |
-| [DAS do Projeto v1.16 (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
+| [DAS do Projeto v1.17 (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.17.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
 | [Fonte do DAS](docs/das/main.tex) | LaTeX do documento. |
 | [Arquitetura e decisões](docs/architecture.md) | Visão técnica do código. |
 | [Open Finance](docs/open-finance.md) | Configuração, segurança e limites da integração. |
