@@ -134,7 +134,7 @@ function ChatSession({ month, banca }: { month: string; banca: Scope }) {
                   <ChatContent
                     content={message.content}
                     disabled={busy || loading}
-                    onAsk={(asked) => void send(asked)}
+                    onAsk={message.role === 'assistant' ? (asked) => void send(asked) : undefined}
                   />
                   {message.role === 'assistant' ? (
                     <footer className="chat-answer-meta">
@@ -224,7 +224,7 @@ function ChatContent({
   disabled,
 }: {
   content: string
-  onAsk: (question: string) => void
+  onAsk?: (question: string) => void
   disabled: boolean
 }) {
   const lines = content.split('\n')
@@ -232,8 +232,8 @@ function ChatContent({
     const match = line.match(/^• (.+?): (.+)$/)
     return match ? [{ label: match[1], value: match[2] }] : []
   })
-  const text = lines.filter((line) => !line.startsWith('• ') && !topicTitles.has(line))
-  const suggestions = lines.filter((line) => topicTitles.has(line))
+  const suggestions = onAsk ? lines.filter((line) => topicTitles.has(line)) : []
+  const text = lines.filter((line) => !line.startsWith('• ') && !suggestions.includes(line))
   return (
     <>
       <p>{text[0]}</p>
@@ -250,7 +250,7 @@ function ChatContent({
       {suggestions.length > 0 && (
         <div className="chat-suggestions chat-answer-suggestions">
           {suggestions.map((question) => (
-            <button key={question} disabled={disabled} onClick={() => onAsk(question)}>
+            <button key={question} disabled={disabled} onClick={() => onAsk?.(question)}>
               {question}
             </button>
           ))}
