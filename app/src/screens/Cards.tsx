@@ -259,12 +259,16 @@ function CardDetail({
         >
           <span className="prototype-radio" />
           <span>
-            <strong>Pagar o total</strong>
-            <small>Encerra o saldo devedor registrado</small>
+            <strong>{bill >= card.debt ? 'Pagar o total' : 'Pagar a fatura'}</strong>
+            <small>
+              {bill >= card.debt
+                ? 'Encerra o saldo devedor registrado'
+                : `Restam ${money(card.debt - bill)} em faturas futuras`}
+            </small>
           </span>
           <span className="card-option-value">
             <strong>{money(bill)}</strong>
-            <small>sem juros futuros</small>
+            <small>{bill >= card.debt ? 'sem juros futuros' : 'sem juros nesta fatura'}</small>
           </span>
         </button>
         <div

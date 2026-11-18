@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { debtPlan } from '../../shared/finance'
+import { debtPlan, followsBills } from '../../shared/finance'
 import { useApp } from '../state/useApp'
 import { cents, money, monthLabel, inputMoney } from '../lib/money'
 import { Modal } from './ui/Modal'
@@ -9,6 +9,8 @@ export function PlanBudgetPanel({ onClose }: { onClose: () => void }) {
   const { data, mutate, notify } = useApp()
   const [budget, setBudget] = useState(data!.settings.debt_budget)
   const plan = debtPlan(data!.cards, { ...data!.settings, debt_budget: budget }, data!.month)
+  const bills = followsBills(data!.settings)
+  const nextPayment = bills ? (plan.months[0]?.payment ?? 0) : budget
   const change = budget - data!.settings.debt_budget
   const maximum = Math.max(50000, data!.settings.monthly_income, data!.settings.debt_budget * 2)
   return (
@@ -22,7 +24,11 @@ export function PlanBudgetPanel({ onClose }: { onClose: () => void }) {
           onClose()
         }}
       >
-        <p className="muted">Quanto vai para os cartões todo mês. Arraste e veja a data mudar.</p>
+        <p className="muted">
+          {bills
+            ? 'As faturas seguem o calendário. Este valor paga só o que estiver fora delas.'
+            : 'Quanto vai para os cartões todo mês. Arraste e veja a data mudar.'}
+        </p>
         <strong className="budget-panel-value">{money(budget)}</strong>
         <input
           aria-label="Orçamento do plano"
@@ -60,8 +66,10 @@ export function PlanBudgetPanel({ onClose }: { onClose: () => void }) {
           </span>
         </div>
         <div className="budget-panel-left">
-          <span>Sobra prevista no mês depois disso</span>
-          <strong>{money(data!.settings.monthly_income - data!.settings.budget - budget)}</strong>
+          <span>Sobra prevista no próximo mês</span>
+          <strong>
+            {money(data!.settings.monthly_income - data!.settings.budget - nextPayment)}
+          </strong>
         </div>
         <p className="muted text-xs">
           Simulação com as taxas cadastradas. Alterar a reserva não movimenta dinheiro.

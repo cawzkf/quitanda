@@ -1,5 +1,5 @@
-import type { Snapshot, Wish } from './types'
-import { addMonths } from './finance.ts'
+import type { CreditCard, Entry, Snapshot, Wish } from './types'
+import { addMonths, budgetSpending } from './finance.ts'
 
 export type ProjectionPoint = { month: string; balance: number }
 
@@ -26,11 +26,24 @@ export function currentMonthSpending(data: Snapshot) {
   return plannedSpending(data)
 }
 
+/** Open bills of this month that will use the budget; they are already set aside in `available`. */
+function reservedSpending(data: Snapshot) {
+  return (data.bills ?? [])
+    .filter(
+      (bill) =>
+        !bill.paid_entry_id &&
+        bill.due_date <= `${data.month}-31` &&
+        budgetSpending({ kind: 'expense', category: bill.category } as Entry),
+    )
+    .reduce((sum, bill) => sum + bill.amount, 0)
+}
+
 /** What the current month should end with: available money plus income still due, minus spending still expected. */
 export function monthEndBalance(data: Snapshot) {
   const spending = currentMonthSpending(data)
   const incomeDue = Math.max(0, data.settings.monthly_income - data.summary.income)
-  return data.summary.available + incomeDue - Math.max(0, spending - data.summary.spent)
+  const unreserved = Math.max(0, spending - data.summary.spent - reservedSpending(data))
+  return data.summary.available + incomeDue - unreserved
 }
 
 /**
@@ -99,12 +112,20 @@ export type WishVerdict = {
  */
 const CUSHION = 20000
 
+/** Card debt the plan still expects before the month of a planned purchase. */
+function debtBefore(data: Snapshot, card: CreditCard, wish: Wish) {
+  const month = wish.target_date.slice(0, 7)
+  const previous = data.plan.months.filter((row) => row.month < month).at(-1)
+  return previous?.balances[card.id] ?? card.debt
+}
+
 export function evaluateWish(data: Snapshot, wish: Wish): WishVerdict {
   const installment = wishInstallment(wish)
   const total =
     wish.installments <= 1 || !wish.monthly_rate ? wish.price : installment * wish.installments
   const card = data.cards.find((item) => item.id === wish.card_id)
-  const available = card && card.credit_limit ? card.credit_limit - card.debt : null
+  const available =
+    card && card.credit_limit ? card.credit_limit - debtBefore(data, card, wish) : null
   const limit = available === null ? null : { available, gap: Math.max(0, wish.price - available) }
   const without = projectBalances(data)
   const withWish = projectBalances(data, { extra: paymentsOf([wish]) })

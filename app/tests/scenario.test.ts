@@ -180,7 +180,7 @@ test('cenário de um mês: fim do mês soma a receita que falta e desconta o or�
   const end = monthEndBalance(data)
 
   // Assert
-  assert.equal(end, 40_196 + (340_000 - 17_563) - (90_000 - 36_356))
+  assert.equal(end, 40_196 + (340_000 - 17_563) - (90_000 - 36_356 - 9_990))
 })
 
 test('cenário de um mês: plano quita o cartão em fevereiro e a projeção acompanha', () => {

@@ -234,12 +234,22 @@ export const budgetSpending = (entry: Entry) =>
 
 export type LedgerTotals = { net: number; manualNet: number }
 
-/** Net of entries up to today; manualNet skips entries already reflected in a bank balance. */
+/** Money that really left the account to pay debt; installments on a card are not payments. */
+export const debtPayments = (entries: Entry[]) =>
+  entries.filter(
+    (entry) =>
+      entry.kind === 'expense' &&
+      entry.category === 'Dívidas' &&
+      !entry.card_id &&
+      !laterInstallment(entry.installment),
+  )
+
+/** Net of account entries up to today; card purchases only leave the account with the bill. */
 export function ledgerTotals(entries: Entry[], today: string): LedgerTotals {
   let net = 0
   let manualNet = 0
   for (const entry of entries) {
-    if (entry.date > today) continue
+    if (entry.date > today || entry.card_id) continue
     const signed = entry.kind === 'income' ? entry.amount : -entry.amount
     net += signed
     if (!entry.bank_account_id) manualNet += signed
@@ -270,17 +280,10 @@ export function calculateSummary(
 ): Summary {
   const current = entries.filter((entry) => entry.date.startsWith(month) && entry.date <= today)
   const income = current
-    .filter((entry) => entry.kind === 'income' && !ownMoney(entry))
+    .filter((entry) => entry.kind === 'income' && !entry.card_id && !ownMoney(entry))
     .reduce((n, entry) => n + entry.amount, 0)
   const spent = current.filter(budgetSpending).reduce((n, entry) => n + entry.amount, 0)
-  const debtPaid = current
-    .filter(
-      (entry) =>
-        entry.kind === 'expense' &&
-        entry.category === 'Dívidas' &&
-        !laterInstallment(entry.installment),
-    )
-    .reduce((n, entry) => n + entry.amount, 0)
+  const debtPaid = debtPayments(current).reduce((n, entry) => n + entry.amount, 0)
   const balance =
     bankBalance === undefined
       ? settings.opening_balance + totals.net

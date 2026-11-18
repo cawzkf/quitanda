@@ -309,7 +309,11 @@ export function VisaoGeral() {
                     : 'Nenhuma dívida'}
               </strong>
             </span>
-            {plan.payoffDate && <small>{plan.months.length} meses</small>}
+            {plan.payoffDate && plan.months.length > 0 && (
+              <small>
+                {plan.months.length} {plan.months.length === 1 ? 'mês' : 'meses'}
+              </small>
+            )}
           </div>
         </Card>
         <Card className="overview-bills">

@@ -4,7 +4,13 @@ import { Check, ChevronRight, Circle } from 'lucide-react'
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { money, monthLabel, dateLabel } from '../lib/money'
-import { debtPlan, followsBills, monthDebtItems, pendingDebts } from '../../shared/finance'
+import {
+  debtPayments,
+  debtPlan,
+  followsBills,
+  monthDebtItems,
+  pendingDebts,
+} from '../../shared/finance'
 import { CardPayment } from '../components/FinancialForms'
 import { PlanBudgetPanel } from '../components/PlanBudgetPanel'
 import type { CreditCard, DebtMode } from '../../shared/types'
@@ -58,12 +64,7 @@ export default function Plan() {
       return groups
     }, new Map<number, string[]>()),
   ].sort(([a], [b]) => a - b)
-  const payments = data!.entries.filter(
-    (entry) =>
-      entry.kind === 'expense' &&
-      entry.category === 'Dívidas' &&
-      entry.date.startsWith(data!.month),
-  )
+  const payments = debtPayments(data!.entries).filter((entry) => entry.date.startsWith(data!.month))
   const paid = payments.reduce((sum, entry) => sum + entry.amount, 0)
   const dueItems = monthDebtItems(data!.cards, data!.settings, data!.month)
   const monthTarget = bills
@@ -207,9 +208,11 @@ export default function Plan() {
                         ? 'Ajuste o orçamento'
                         : 'Tudo em dia'}
                   </strong>
-                  {plan.payoffDate && (
+                  {plan.payoffDate && plan.months.length > 0 && (
                     <span>
-                      faltam {plan.months.length} meses
+                      {plan.months.length === 1
+                        ? 'falta 1 mês'
+                        : `faltam ${plan.months.length} meses`}
                       <span className="plan-mobile-interest">
                         , {money(plan.totalInterest)} de juros
                       </span>

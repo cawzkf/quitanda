@@ -17,7 +17,7 @@ export class D1FinanceRepository implements FinanceReader {
         .bind(info.value, `${month}-01`, `${addMonths(month, 1)}-01`),
       this.db
         .prepare(
-          `SELECT COALESCE(SUM(CASE WHEN r.date<=? THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS net, COALESCE(SUM(CASE WHEN r.date<=? AND r.bank_account_id IS NULL THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS manualNet, COUNT(*) AS count FROM entries r WHERE ${info.where} AND r.bank_active=1`,
+          `SELECT COALESCE(SUM(CASE WHEN r.date<=? AND r.card_id IS NULL THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS net, COALESCE(SUM(CASE WHEN r.date<=? AND r.bank_account_id IS NULL AND r.card_id IS NULL THEN CASE WHEN r.kind='income' THEN r.amount ELSE -r.amount END ELSE 0 END),0) AS manualNet, COUNT(*) AS count FROM entries r WHERE ${info.where} AND r.bank_active=1`,
         )
         .bind(today, today, info.value),
       this.db
