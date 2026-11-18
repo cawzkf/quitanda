@@ -4,10 +4,10 @@ import { Check, ChevronRight, Circle } from 'lucide-react'
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { money, monthLabel, dateLabel } from '../lib/money'
-import { calculatePlan } from '../../shared/finance'
+import { debtPlan, followsBills, monthDebtItems, pendingDebts } from '../../shared/finance'
 import { CardPayment } from '../components/FinancialForms'
 import { PlanBudgetPanel } from '../components/PlanBudgetPanel'
-import type { CreditCard } from '../../shared/types'
+import type { CreditCard, DebtMode } from '../../shared/types'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
 import { Modal } from '../components/ui/Modal'
@@ -21,8 +21,24 @@ export default function Plan() {
   const plan = data!.plan
   const options = (['avalanche', 'snowball'] as const).map((strategy) => ({
     strategy,
-    plan: calculatePlan(data!.cards, { ...data!.settings, strategy }, data!.month),
+    plan: debtPlan(data!.cards, { ...data!.settings, strategy }, data!.month),
   }))
+  const bills = followsBills(data!.settings)
+  const modes = (['bills', 'early'] as const).map((mode) => ({
+    mode,
+    plan: debtPlan(data!.cards, { ...data!.settings, debt_mode: mode }, data!.month),
+  }))
+  const changeMode = async (debt_mode: DebtMode) => {
+    setBusy(true)
+    try {
+      await mutate('/settings', 'PATCH', { ...data!.settings, debt_mode })
+      notify('Forma de pagamento atualizada.')
+    } catch (error) {
+      notify((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   const change = async (strategy: 'avalanche' | 'snowball') => {
     setBusy(true)
     try {
@@ -49,24 +65,60 @@ export default function Plan() {
       entry.date.startsWith(data!.month),
   )
   const paid = payments.reduce((sum, entry) => sum + entry.amount, 0)
-  const pending = plan.order.reduce<{ card: CreditCard; amount: number }[]>((items, item) => {
-    const card = data!.cards.find((card) => card.id === item.id)!
-    const available = Math.max(
-      0,
-      data!.settings.debt_budget - paid - items.reduce((sum, item) => sum + item.amount, 0),
-    )
-    const amount = Math.min(available, card.debt)
-    if (amount > 0) items.push({ card, amount })
-    return items
-  }, [])
+  const dueItems = monthDebtItems(data!.cards, data!.settings, data!.month)
+  const monthTarget = bills
+    ? dueItems.reduce((sum, item) => sum + item.amount, 0)
+    : data!.settings.debt_budget
+  const pending = pendingDebts(dueItems, paid).map(({ id, amount }) => ({
+    card: data!.cards.find((card) => card.id === id)!,
+    amount,
+  }))
+  const overReserve = bills
+    ? plan.months.find((row) => (row.committed ?? 0) > data!.settings.debt_budget)
+    : undefined
   const month = new Date(`${data!.month}-15T12:00:00Z`).toLocaleDateString('pt-BR', {
     month: 'long',
     timeZone: 'UTC',
   })
   const strategyChoices = (
     <>
+      <h2>Como pagar</h2>
+      <p>Muda quanto sai da conta em cada mês.</p>
+      <div role="group" aria-label="Forma de pagamento das dívidas">
+        {modes.map((option) => (
+          <button
+            key={option.mode}
+            aria-pressed={bills === (option.mode === 'bills')}
+            disabled={busy}
+            onClick={() => void changeMode(option.mode)}
+          >
+            <span className="prototype-radio" />
+            <span>
+              <strong>
+                {option.mode === 'bills' ? 'Seguir as faturas' : 'Antecipar com a reserva'}
+              </strong>
+              <small>
+                {option.plan.payoffDate ? monthLabel(option.plan.payoffDate) : 'Revise o orçamento'}
+                ,{' '}
+                {option.mode === 'bills'
+                  ? 'paga o que vence em cada mês'
+                  : `${money(data!.settings.debt_budget)} por mês`}
+              </small>
+            </span>
+          </button>
+        ))}
+      </div>
+      {!bills && (
+        <p>
+          Confirme no banco se dá para antecipar as parcelas. A simulação não considera descontos.
+        </p>
+      )}
       <h2>Em que ordem pagar</h2>
-      <p>Muda só a ordem dos cartões. O valor por mês é o mesmo.</p>
+      <p>
+        {bills
+          ? 'Vale para o que a reserva paga além das faturas.'
+          : 'Muda só a ordem dos cartões. O valor por mês é o mesmo.'}
+      </p>
       <div role="group" aria-label="Estratégia de quitação">
         {options.map((option) => (
           <button
@@ -105,7 +157,11 @@ export default function Plan() {
     <>
       <PageHeader
         title="Plano de quitação"
-        subtitle={`${money(data!.settings.debt_budget)} por mês para os cartões`}
+        subtitle={
+          bills
+            ? 'Seguindo as faturas já comprometidas'
+            : `${money(data!.settings.debt_budget)} por mês para os cartões`
+        }
         actions={
           <Button onPress={() => setBudget(true)}>
             <span className="plan-adjust-desktop">Ajustar orçamento</span>
@@ -231,6 +287,13 @@ export default function Plan() {
               cadastradas.
             </p>
           )}
+          {overReserve && (
+            <p className="warning-banner">
+              Em {monthLabel(overReserve.month)}, as faturas somam{' '}
+              {money(overReserve.committed ?? 0)}, acima da reserva de{' '}
+              {money(data!.settings.debt_budget)}. A projeção já considera o valor das faturas.
+            </p>
+          )}
           <div className="prototype-plan-grid">
             <section className="prototype-panel plan-payments">
               <header>
@@ -240,10 +303,10 @@ export default function Plan() {
                     {payments.length === 0
                       ? 'Nenhum pagamento registrado'
                       : `${payments.length} ${payments.length === 1 ? 'pagamento registrado' : 'pagamentos registrados'}`}
-                    , faltam {money(Math.max(0, data!.settings.debt_budget - paid))}
+                    , faltam {money(Math.max(0, monthTarget - paid))}
                   </p>
                 </div>
-                <span className="prototype-tag">{money(data!.settings.debt_budget)} no mês</span>
+                <span className="prototype-tag">{money(monthTarget)} no mês</span>
               </header>
               {payments.map((entry) => (
                 <div className="plan-payment paid" key={entry.id}>
@@ -281,9 +344,11 @@ export default function Plan() {
               ))}
               {!pending.length && !payments.length && (
                 <p className="muted py-5">
-                  {plan.totalDebt
-                    ? 'Defina uma reserva mensal para distribuir os pagamentos.'
-                    : 'Nenhuma dívida de cartão em aberto.'}
+                  {!plan.totalDebt
+                    ? 'Nenhuma dívida de cartão em aberto.'
+                    : bills
+                      ? 'Nenhuma fatura vence neste mês.'
+                      : 'Defina uma reserva mensal para distribuir os pagamentos.'}
                 </p>
               )}
             </section>

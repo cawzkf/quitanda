@@ -297,7 +297,7 @@ function answerIntent(intent: string | null, content: string, data: Snapshot): s
       )
     return (
       prefix +
-      `O saldo devedor registrado é ${money(data.plan.totalDebt)}. Pela estratégia ${data.settings.strategy === 'snowball' ? 'bola de neve (menor dívida primeiro)' : 'avalanche (maior taxa primeiro)'}, a ordem começa por ${data.plan.order[0]?.name ?? 'nenhum cartão'}. Com ${money(data.settings.debt_budget)} por mês, a quitação estimada é em ${data.plan.payoffDate ? monthLabel(data.plan.payoffDate) : 'data não disponível'}, com ${money(data.plan.totalInterest)} de juros estimados. A simulação considera taxas fixas, sem novas compras, multas ou tarifas. Confira as condições reais com seu banco.`
+      `O saldo devedor registrado é ${money(data.plan.totalDebt)}. Pela estratégia ${data.settings.strategy === 'snowball' ? 'bola de neve (menor dívida primeiro)' : 'avalanche (maior taxa primeiro)'}, a ordem começa por ${data.plan.order[0]?.name ?? 'nenhum cartão'}. ${data.settings.debt_mode === 'bills' ? 'Seguindo as faturas já comprometidas' : `Com ${money(data.settings.debt_budget)} por mês`}, a quitação estimada é em ${data.plan.payoffDate ? monthLabel(data.plan.payoffDate) : 'data não disponível'}, com ${money(data.plan.totalInterest)} de juros estimados. A simulação considera taxas fixas, sem novas compras, multas ou tarifas. Confira as condições reais com seu banco.`
     )
   }
   if (intent === 'contas') {

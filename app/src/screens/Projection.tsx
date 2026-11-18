@@ -13,6 +13,8 @@ import {
 import { PageHeader } from '../app/AppShell'
 import { useApp } from '../state/useApp'
 import { money, monthLabel, download } from '../lib/money'
+import { followsBills } from '../../shared/finance'
+import type { DebtMode } from '../../shared/types'
 import {
   currentMonthSpending,
   paymentsOf,
@@ -24,9 +26,21 @@ import { Empty } from '../components/ui/Empty'
 import { BudgetForm } from '../components/FinancialForms'
 
 export default function Projection() {
-  const { data } = useApp()
+  const { data, mutate, notify } = useApp()
   const [budget, setBudget] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [scenario, setScenario] = useState<'base' | 'income' | 'saving'>('base')
+  const bills = followsBills(data!.settings)
+  const changeMode = async (debt_mode: DebtMode) => {
+    setBusy(true)
+    try {
+      await mutate('/settings', 'PATCH', { ...data!.settings, debt_mode })
+    } catch (error) {
+      notify((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   const shared = data!.scope === 'nossa'
   const hasAssumptions = data!.settings.monthly_income > 0 || data!.settings.budget > 0
   const spending = plannedSpending(data!)
@@ -100,7 +114,8 @@ export default function Projection() {
               </strong>
               <p>
                 Simulação com a receita e{' '}
-                {data!.settings.budget ? 'o orçamento informados' : 'os gastos estimados'}, sem
+                {data!.settings.budget ? 'o orçamento informados' : 'os gastos estimados'},{' '}
+                {bills ? 'pagando as faturas já comprometidas' : 'antecipando com a reserva'}, sem
                 novas dívidas.
               </p>
               {data!.settings.budget > 0 && <BudgetMeter />}
@@ -209,6 +224,19 @@ export default function Projection() {
               <button onClick={() => setBudget(true)}>Editar</button>
             </footer>
           </section>
+          <div
+            className="projection-scenarios"
+            role="group"
+            aria-label="Forma de pagamento das dívidas"
+          >
+            <strong>Dívidas:</strong>
+            <button aria-pressed={bills} disabled={busy} onClick={() => void changeMode('bills')}>
+              seguir as faturas
+            </button>
+            <button aria-pressed={!bills} disabled={busy} onClick={() => void changeMode('early')}>
+              antecipar com a reserva
+            </button>
+          </div>
           <div className="projection-scenarios">
             <strong>E se…</strong>
             <button

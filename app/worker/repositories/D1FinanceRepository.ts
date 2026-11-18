@@ -32,7 +32,7 @@ export class D1FinanceRepository implements FinanceReader {
         .bind(info.value),
       this.db
         .prepare(
-          'SELECT budget,debt_budget,opening_balance,manual_opening_balance,monthly_income,strategy FROM settings WHERE subject=?',
+          'SELECT budget,debt_budget,opening_balance,manual_opening_balance,monthly_income,strategy,debt_mode FROM settings WHERE subject=?',
         )
         .bind(info.subject),
       this.db

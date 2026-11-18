@@ -4,5 +4,7 @@ export {
   calculatePlan,
   calculateSummary,
   debtDueIn,
+  debtPlan,
+  monthDebtReserve,
   todayInManaus,
 } from '../shared/finance'

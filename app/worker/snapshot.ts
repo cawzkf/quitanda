@@ -9,7 +9,7 @@ import type {
   CategoryLimit,
   Wish,
 } from '../shared/types'
-import { calculatePlan, calculateSummary, debtDueIn, todayInManaus } from './finance'
+import { calculateSummary, debtPlan, monthDebtReserve, todayInManaus } from './finance'
 import type { LedgerTotals } from '../shared/finance'
 import { scopeInfo, type ScopeInfo } from './scope'
 export const defaultSettings: Settings = {
@@ -18,6 +18,7 @@ export const defaultSettings: Settings = {
   opening_balance: 0,
   monthly_income: 0,
   strategy: 'avalanche',
+  debt_mode: 'bills',
 }
 export interface FinancialRecords {
   entries: Entry[]
@@ -56,8 +57,9 @@ export async function getSnapshot(
       today,
       records.bankBalance?.amount,
       totals,
-      debtDueIn(records.cards, month),
+      true,
+      monthDebtReserve(records.cards, records.settings, month),
     ),
-    plan: calculatePlan(records.cards, records.settings, month),
+    plan: debtPlan(records.cards, records.settings, month),
   }
 }

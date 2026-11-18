@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { calculatePlan } from '../../shared/finance'
+import { debtPlan } from '../../shared/finance'
 import { useApp } from '../state/useApp'
 import { cents, money, monthLabel, inputMoney } from '../lib/money'
 import { Modal } from './ui/Modal'
@@ -8,7 +8,7 @@ import { AsyncForm, Field } from './ui/Forms'
 export function PlanBudgetPanel({ onClose }: { onClose: () => void }) {
   const { data, mutate, notify } = useApp()
   const [budget, setBudget] = useState(data!.settings.debt_budget)
-  const plan = calculatePlan(data!.cards, { ...data!.settings, debt_budget: budget }, data!.month)
+  const plan = debtPlan(data!.cards, { ...data!.settings, debt_budget: budget }, data!.month)
   const change = budget - data!.settings.debt_budget
   const maximum = Math.max(50000, data!.settings.monthly_income, data!.settings.debt_budget * 2)
   return (

@@ -2057,3 +2057,7 @@ button.card-payment-choice,
   margin: 8px 0 4px;
   justify-content: flex-start;
 }
+
+.plan-strategy div[role='group'] ~ h2 {
+  margin-top: 20px;
+}

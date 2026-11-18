@@ -81,9 +81,12 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
     const strategy = text(body, 'strategy', 20)
     if (!['avalanche', 'snowball'].includes(strategy))
       throw new HttpError(400, 'Estratégia inválida.')
+    const debtMode = body.debt_mode === undefined ? null : text(body, 'debt_mode', 10)
+    if (debtMode !== null && !['bills', 'early'].includes(debtMode))
+      throw new HttpError(400, 'Forma de pagamento inválida.')
     await db
       .prepare(
-        `INSERT INTO settings(subject,budget,debt_budget,opening_balance,monthly_income,strategy,manual_opening_balance) VALUES (?,?,?,?,?,?,?) ON CONFLICT(subject) DO UPDATE SET budget=excluded.budget,debt_budget=excluded.debt_budget,opening_balance=excluded.opening_balance,monthly_income=excluded.monthly_income,strategy=excluded.strategy,manual_opening_balance=COALESCE(?,settings.manual_opening_balance)`,
+        `INSERT INTO settings(subject,budget,debt_budget,opening_balance,monthly_income,strategy,manual_opening_balance,debt_mode) VALUES (?,?,?,?,?,?,?,COALESCE(?,'bills')) ON CONFLICT(subject) DO UPDATE SET budget=excluded.budget,debt_budget=excluded.debt_budget,opening_balance=excluded.opening_balance,monthly_income=excluded.monthly_income,strategy=excluded.strategy,manual_opening_balance=COALESCE(?,settings.manual_opening_balance),debt_mode=COALESCE(?,settings.debt_mode)`,
       )
       .bind(
         info.subject,
@@ -95,9 +98,11 @@ export async function ledgerRoutes(context: AuthorizedContext): Promise<Response
         body.manual_opening_balance === undefined
           ? 0
           : amount(body, 'manual_opening_balance', -100_000_000_000),
+        debtMode,
         body.manual_opening_balance === undefined
           ? null
           : amount(body, 'manual_opening_balance', -100_000_000_000),
+        debtMode,
       )
       .run()
     return json({ ok: true })

@@ -106,6 +106,7 @@ export type Wish = {
   note: string
   simulate: number
 }
+export type DebtMode = 'bills' | 'early'
 export type Settings = {
   budget: number
   debt_budget: number
@@ -113,10 +114,14 @@ export type Settings = {
   manual_opening_balance?: number
   monthly_income: number
   strategy: 'avalanche' | 'snowball'
+  /** bills follows what is due each month; early spends the whole reserve on the debt. */
+  debt_mode?: DebtMode
 }
 export type PlanMonth = {
   month: string
   payment: number
+  /** Bills already due in this month, when following them. */
+  committed?: number
   interest: number
   remaining: number
   balances: Record<string, number>
