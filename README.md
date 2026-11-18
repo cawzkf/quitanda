@@ -7,7 +7,7 @@ Organização financeira pessoal e do casal via Open Finance.
 - **Aplicação (piloto):** https://minhaquitanda.com.br (contas reais; Sandbox da Pluggy e MeuPluggy para e-mails autorizados)
 - **Demonstração:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
 - **Vídeo de demonstração:** [quitanda-tour.mp4](https://github.com/cawzkf/quitanda/releases/download/ap1/quitanda-tour.mp4) (tour pela aplicação com dados fictícios)
-- **Documento de Arquitetura de Software (DAS) v1.12:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.12.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
+- **Documento de Arquitetura de Software (DAS) v1.13:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.13.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
 
 ## 1. Informações do projeto
 
@@ -36,7 +36,7 @@ O Quitanda reúne os dados bancários autorizados pelo titular via Open Finance 
 - Sincronização de conta corrente e cartão: fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes.
 - Visão geral com saldo, limite diário estimado, reservas de contas e de dívidas.
 - Contas a pagar preenchidas pela linha digitável ou pelo PDF do boleto (lidos no navegador), com baixa automática quando o débito aparece no banco.
-- Plano de quitação (maiores taxas ou menores dívidas), projeção de saldo de três ou seis meses e Desejos ("Cabe", "Cabe, mas aperta", "Não cabe ainda"), com os juros embutidos no parcelado "sem juros" frente ao preço à vista.
+- Plano de quitação com duas formas de pagar (seguir as faturas ou antecipar com a reserva), ordem por maiores taxas ou menores dívidas, projeção de saldo de 12 meses e Desejos ("Cabe", "Cabe, mas aperta", "Não cabe ainda"), com os juros embutidos no parcelado "sem juros" frente ao preço à vista.
 - **Conversar:** perguntas sobre saldo, limite diário, gastos, contas, projeção e quitação respondidas por regras, com os mesmos cálculos das telas, e ajuda de uso com busca BM25 tolerante a erro de digitação que aprende as palavras de cada pessoa. Sem modelo de linguagem e sem enviar dados a outro serviço ([detalhes](docs/chat.md)).
 - Importação de extratos OFX (qualquer banco), PDF do Nubank e CSV, com prévia e sem duplicar lançamentos.
 - Exclusão da conta e exportação em JSON pela própria interface.
@@ -90,6 +90,7 @@ O domínio não conhece HTTP, interface nem banco. As mesmas regras rodam na API
 | Confirmação na Quitanda além do banco | Confiar só na autorização do banco | A pessoa vê o que será lido, por quanto tempo e para quê, e pode recusar antes de qualquer importação. |
 | Trilha de auditoria protegida no banco de dados | Proteção só no código | O banco recusa alteração e exclusão; um erro na aplicação não reescreve o histórico. |
 | Sincronização tudo ou nada | Gravar conta a conta | Falha no meio não deixa dados pela metade. |
+| Duas formas de pagar, com faturas como padrão | Só dividir a dívida pela reserva | O total já inclui as parcelas futuras, mas o dinheiro sai conforme o calendário das faturas; antecipar é uma decisão da pessoa. |
 | Arquivos lidos no navegador | Upload ao servidor | Menos dado sensível no servidor e nenhum arquivo armazenado. |
 | Servidor próprio com contêiner | Só plataforma gerenciada | Dados e operação sob controle próprio; Cloudflare mantida como alternativa. |
 
@@ -106,6 +107,7 @@ As regras ficam no módulo de domínio compartilhado (`app/shared`), testadas se
 - Aplicar em CDB, RDB ou caixinha não é gasto, e resgatar não é receita.
 - Limite diário respeita o saldo após reservas, o orçamento restante e os dias restantes do mês.
 - Conta a pagar é baixada quando um débito de mesmo valor aparece até 15 dias do vencimento.
+- **Seguir as faturas** paga em cada mês o que já está comprometido; a sobra da reserva vai só para dívida fora das faturas. **Antecipar com a reserva** usa o valor mensal inteiro para reduzir o saldo. Plano, projeção, Desejos e limite diário usam o modo escolhido.
 - Desejo com folga abaixo de R$ 200,00 no mês mais apertado da projeção recebe "Cabe, mas aperta".
 
 ### Descentralização e DLT
@@ -275,7 +277,7 @@ npm run test:e2e
 npm run format:check
 ```
 
-São 96 testes de unidade (95 aprovados e 1 opcional, que depende de um extrato real) e 24 cenários de navegador. Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
+São 103 testes de unidade (102 aprovados e 1 opcional, que depende de um extrato real) e 24 cenários de navegador. Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
 
 ## Regras dos números
 
@@ -283,7 +285,7 @@ São 96 testes de unidade (95 aprovados e 1 opcional, que depende de um extrato 
 - Receita mensal prevista serve para projeções; não antecipa receitas no saldo.
 - Orçamento de gastos exclui Dívidas (reserva separada), Investimentos e parcelas de cartão a partir da 2ª.
 - Pagar uma conta gera um gasto e remove sua reserva na mesma transação; repetir a mesma solicitação de pagamento de cartão não registra outro pagamento.
-- Quitação simula taxas fixas e pagamento mensal a partir do próximo mês, por até 360 meses, sem novas compras, tarifas, multas ou mínimos. As condições reais do banco podem ser diferentes.
+- Quitação começa no próximo mês e vai até 360 meses, sem novas compras, tarifas, multas ou mínimos. Seguindo as faturas, parcelas não recebem juros e o que está fora delas usa a taxa cadastrada. Antecipando, a simulação usa a taxa cadastrada e não considera descontos do banco.
 
 ## Documentação
 

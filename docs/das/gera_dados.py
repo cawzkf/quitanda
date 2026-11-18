@@ -13,6 +13,7 @@ AREAS = [
     ("unit.test.ts", "Calculos e importacao"),
     ("scenario.test.ts", "Cenario de um mes"),
     ("rates.test.ts", "Juros embutidos"),
+    ("debt-mode.test.ts", "Formas de pagar as dividas"),
     ("ofx.test.ts", "Importacao OFX"),
     ("chat.test.ts", "Conversa (regras)"),
     ("help.test.ts", "Ajuda (busca)"),

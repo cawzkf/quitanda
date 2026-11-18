@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.12}
+\versao{Versão 1.13}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -73,7 +73,7 @@ Conectar banco & Token curto emitido pelo servidor, widget da Pluggy, consentime
 Ver a situação do mês & Saldo, limite diário, reservas de contas e de dívidas, gastos por categoria e andamento da quitação. \\
 Acompanhar o cartão & Fatura aberta, faturas futuras já comprometidas pelas parcelas, compras pendentes, limite e dívida. \\
 Pagar contas & Cadastro manual ou pelo boleto; baixa automática quando o débito aparece no banco. \\
-Planejar & Plano de quitação, projeção de três ou seis meses e Desejos (``Cabe'', ``Cabe, mas aperta'', ``Não cabe ainda''), com os juros embutidos no parcelado ``sem juros'' em relação ao preço à vista. \\
+Planejar & Plano de quitação, projeção de 12 meses e Desejos (``Cabe'', ``Cabe, mas aperta'', ``Não cabe ainda''), com os juros embutidos no parcelado ``sem juros'' em relação ao preço à vista. \\
 Conversar & Perguntas como ``quanto posso gastar por dia?'' respondidas com os mesmos cálculos das telas, e ajuda de uso com busca tolerante a erro de digitação. \\
 Compartilhar & Convite de uso único para a Nossa banca; conexões bancárias continuam pessoais. \\
 Gerenciar consentimentos & Painel em Ajustes com instituição, data de concessão, validade, escopo e situação; aviso quando faltam até 30 dias. \\
@@ -338,7 +338,7 @@ RF09 & O sistema deve exibir fatura aberta, faturas futuras pelas parcelas resta
 RF10 & O sistema deve calcular saldo, limite diário e reservas sem contar duas vezes parcelas, pagamentos de fatura e aplicações em investimento. \\
 RF11 & Uma conta a pagar, pessoal ou da Nossa banca, deve ser marcada como paga quando um débito de mesmo valor aparecer no banco de quem sincroniza até 15 dias do vencimento; as pessoais têm prioridade. \\
 RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e preencher valor e vencimento. \\
-RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos). \\
+RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos), permitindo seguir as faturas já comprometidas ou antecipar com a reserva mensal. \\
 RF14 & A pessoa deve poder excluir a própria conta pela interface, com senha e confirmação digitada; as conexões bancárias são revogadas antes, e nada é apagado se a revogação falhar. \\
 RF15 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
 RF16 & A pessoa deve confirmar o e-mail por link enviado na criação da conta, válido por 48 horas e reenviável em Ajustes; recursos sensíveis exigem e-mail confirmado. ``Esqueci minha senha'' deve enviar link de uso único válido por 30 minutos, com a mesma resposta exista ou não a conta, e a redefinição deve encerrar todas as sessões abertas. \\
@@ -624,6 +624,7 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Sessão opaca e revogável, 12 horas sem uso e teto de 7 dias & \small JWT de curta duração & \small Um token aleatório com hash no banco pode ser encerrado na hora (saída, troca de senha, exclusão de conta); um JWT vale até expirar. O prazo curto sem uso limita o risco de um aparelho esquecido aberto. \\
 \small Cifragem em repouso no volume, com chave externa & \small Cifrar campos com chave no mesmo servidor & \small Com a chave no mesmo servidor, quem acessa o servidor acessa a chave; cifrar campos ainda impediria buscas e deduplicação. A proteção efetiva vem com o volume cifrado e a chave em serviço próprio, previstos na migração e na participação direta. \\
 \small Sem DLT nem contratos inteligentes no MVP & \small Registrar consentimento ou lançamentos numa blockchain & \small Não há transferência de valor nem ativo a tokenizar; a confiança vem do Open Finance regulado; dado pessoal em cadeia imutável conflita com a eliminação da LGPD. A âncora do hash da trilha de auditoria fica como extensão (Seção~\ref{sec:dlt}). \\
+\small Duas formas de pagar, com faturas como padrão & \small Só dividir a dívida pela reserva mensal & \small O saldo do cartão já inclui as parcelas futuras, mas o dinheiro sai conforme o calendário das faturas; antecipar é uma decisão da pessoa e depende do banco. \\
 \small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
@@ -692,7 +693,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 96 testes: 95 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 103 testes: 102 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
