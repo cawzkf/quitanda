@@ -1148,3 +1148,19 @@ test('estorno: crédito no cartão herda a categoria da compra do mesmo estabele
   // Assert
   assert.deepEqual({ ...refund }, { category: 'Transporte', kind: 'income' })
 })
+
+test('desempenho: lançamentos da Minha banca usam o índice do dono', (t) => {
+  // Arrange
+  const { sqlite } = database()
+  t.after(() => sqlite.close())
+
+  // Act
+  const plan = sqlite
+    .prepare(
+      "EXPLAIN QUERY PLAN SELECT r.* FROM entries r WHERE r.owner_id='alice' AND r.space_id IS NULL AND r.bank_active=1 AND r.date>='2026-11-01' AND r.date<'2026-12-01'",
+    )
+    .all() as { detail: string }[]
+
+  // Assert
+  assert.match(plan[0].detail, /entries_owner_scope/)
+})
