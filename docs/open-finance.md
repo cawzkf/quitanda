@@ -43,8 +43,8 @@ Aplique as migrações D1 antes de executar o código novo: `npm run db:local` n
 - A identidade do provedor e a identificação de conteúdo dos extratos evitam repetição na sincronização e permitem associar um lançamento já importado. Transações sem identidade bancária inequívoca e registros manuais equivalentes exigem revisão.
 - O disponível do banco já reflete seus lançamentos. O saldo combina esse disponível com o saldo inicial manual separado e o líquido dos registros manuais não associados; o saldo inicial antigo e as transações bancárias não são somados novamente. Revise registros antigos que descrevam as mesmas operações.
 - O agendamento a cada hora consulta uma conexão, alternando pelos itens consultados há mais tempo, sem forçar atualização bancária com `PATCH`. A ação de sincronizar e o agendamento dependem da disponibilidade do Pluggy e do consentimento vigente; o lote limitado não garante que todas as conexões sejam consultadas em cada hora.
-- Desconectar revoga o item no provedor e interrompe atualizações. Os registros já importados permanecem no histórico do Quitanda.
-- A data exibida como “Consultado em” indica quando o Quitanda leu o cache do provedor; não garante que o banco atualizou os dados naquele instante. Após desconectar, o último saldo consultado é preservado e deixa de acompanhar o banco.
+- Desconectar revoga o item no provedor, interrompe atualizações e apaga os dados importados por padrão. Mantê-los exige escolha explícita; nesse caso, a conexão aparece como encerrada em Ajustes e os dados podem ser apagados depois.
+- A data exibida como “Consultado em” indica quando o Quitanda leu o cache do provedor; não garante que o banco atualizou os dados naquele instante. Se a pessoa escolher manter os dados, o último saldo consultado é preservado e deixa de acompanhar o banco.
 
 A sincronização grava até 500 lançamentos por uma única consulta com parâmetros JSON, mantendo todas as alterações em um lote atômico. Isso evita uma consulta por lançamento e respeita o limite de parâmetros e o orçamento de consultas do [Cloudflare D1](https://developers.cloudflare.com/d1/platform/limits/).
 

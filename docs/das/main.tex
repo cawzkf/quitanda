@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software: Projeto}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.17}
+\versao{Versão 1.18}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -78,7 +78,7 @@ Conversar & Perguntas como ``quanto posso gastar por dia?'' respondidas com os m
 Compartilhar & Convite de uso único para a Nossa banca; conexões bancárias continuam pessoais. \\
 Gerenciar consentimentos & Painel em Ajustes com instituição, data de concessão, validade, escopo e situação; aviso quando faltam até 30 dias. \\
 Ver histórico de acessos & Lista de concessões, consultas, revogações, vencimentos, dados apagados e tentativas negadas. \\
-Desconectar & Revogação do consentimento no provedor, com opção de apagar os dados importados daquela conexão. \\
+Desconectar & Revogação do consentimento no provedor. Os dados importados são apagados, salvo escolha explícita de mantê-los. \\
 Excluir a conta & Com senha e confirmação digitada, revoga as conexões bancárias e apaga a conta e os dados da pessoa. \\
 Confirmar e-mail e recuperar acesso & Link de confirmação ao criar a conta, com reenvio em Ajustes; ``Esqueci minha senha'' na tela de entrada envia link de redefinição. \\
 \bottomrule
@@ -254,7 +254,7 @@ RF02 & O sistema deve separar registros pessoais (Minha banca) e compartilhados 
 RF03 & A conexão bancária deve ocorrer por Open Finance, com consentimento no app da instituição e confirmação explícita na Quitanda (instituição, dados lidos, validade e finalidade) antes da ativação; recusar revoga o consentimento sem importar dados. A aplicação nunca coleta credenciais bancárias. \\
 RF04 & O sistema deve oferecer painel de consentimentos com instituição, data de concessão, validade, escopo autorizado e situação, avisando quando faltarem até 30 dias para o vencimento. \\
 RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida, deixar de consultar o banco, registrar o evento e, se a preferência ``Apagar dados quando o consentimento vencer'' estiver ligada (padrão), apagar os dados importados daquela conexão. \\
-RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o consentimento no provedor, com opção de apagar contas, cartão e lançamentos importados daquela conexão. \\
+RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o consentimento no provedor. Contas, cartão e lançamentos importados são apagados por padrão; mantê-los exige escolha explícita, a conexão aparece como encerrada e os dados podem ser apagados depois. \\
 RF07 & Todo acesso a dado bancário deve gerar registro em trilha de auditoria com instituição, escopo, resultado e data, consultável na tela Histórico de acessos. \\
 RF08 & O sistema deve sincronizar conta corrente e cartão de crédito sob demanda, periodicamente e por aviso do provedor (webhook). Ao reconectar uma instituição, deve continuar as mesmas contas, sem duplicar saldo, cartão ou lançamentos. \\
 RF09 & O sistema deve exibir fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes do cartão. \\
@@ -474,7 +474,8 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \small POST & \small\texttt{/api/banking/connections} & \small Ativa a conexão; exige confirmação explícita na primeira vez; registra a concessão e sincroniza (RF03). \\
 \small GET & \small\texttt{/api/banking/connections} & \small Conexões com concessão, validade, escopo e situação (RF04). \\
 \small POST & \small\texttt{/api/banking/connections/\{id\}/sync} & \small Sincroniza sob demanda; vencido não consulta o banco (RF05, RF08). \\
-\small DELETE & \small\texttt{/api/banking/connections/\{id\}} & \small Revoga o consentimento no provedor, com opção de apagar os dados importados (RF06). \\
+\small DELETE & \small\texttt{/api/banking/connections/\{id\}} & \small Revoga o consentimento e apaga os dados importados; \texttt{?keep=1} registra a escolha de mantê-los (RF06). \\
+\small POST & \small\texttt{/api/banking/connections/\{id\}/purge} & \small Apaga os dados mantidos de uma conexão encerrada (RF06). \\
 \small GET & \small\texttt{/api/banking/audit} & \small Histórico de acessos do login (RF07). \\
 \small POST & \small\texttt{/api/banking/webhook} & \small Aviso do provedor, autenticado (RF08). \\
 \small POST & \small\texttt{/api/bills}, \texttt{/api/bills/\{id\}/pay} & \small Cria e confirma pagamento de conta (RF11). \\
@@ -505,7 +506,7 @@ Minimização & Sem senha bancária, número completo de cartão ou CVV; cartão
 Transparência & Painel de consentimentos com instituição, concessão, validade, escopo e situação, e Histórico de acessos (RF04, RF07). \\
 Direito de revogação & Desconectar revoga o consentimento no provedor (RF06); recusar na confirmação revoga antes de qualquer importação (RF03). \\
 Direitos do titular (art.~18) & Acesso pelo painel e pelo Histórico de acessos, portabilidade pela exportação em JSON e eliminação pela exclusão de conta: revoga as conexões, apaga lançamentos, contas, cartões, desejos, configurações, biometria e sessões; a Nossa banca passa ao outro integrante, se houver; a trilha de auditoria permanece sem dados pessoais (RF14). \\
-Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas e, por padrão, os dados importados são apagados (RF05); ao desconectar, a pessoa pode apagar contas, cartão e lançamentos daquela conexão (RF06). \\
+Retenção e eliminação & Vencido, o consentimento bloqueia novas consultas e, por padrão, os dados importados são apagados (RF05); ao desconectar, os dados importados são apagados por padrão, em linha com os arts. 15 e 16 da LGPD; mantê-los depende de escolha explícita e pode ser desfeito (RF06). A regra deve passar por validação jurídica antes do lançamento comercial. \\
 Segregação entre pessoas & Conexões sempre pessoais; a API filtra cada consulta por dono ou pelo espaço do qual o login é membro; só o autor altera um registro. \\
 Segurança (art.~46) & HTTPS, senha com scrypt, sessão \texttt{HttpOnly} com hash no banco, passkeys, checagem de origem, limites de tentativa, política de conteúdo que só libera o próprio domínio e o widget da Pluggy. Reforço da proteção dos dados armazenados em implantação. \\
 Credenciais & Chaves da Pluggy em segredos do servidor; o navegador recebe apenas token curto. \\
@@ -539,6 +540,7 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Memória por estabelecimento & \small Palavra-chave fixa & \small A correção de categoria vale para as próximas compras da mesma loja, reconhecida por nome normalizado. \\
 \small Arquivos no navegador & \small Upload ao servidor & \small Menos dado sensível no servidor e nenhum arquivo armazenado. \\
 \small Confirmação na Quitanda além do banco & \small Confiar só na autorização do banco & \small A pessoa vê, no próprio Quitanda, o que será lido, por quanto tempo e para quê, e pode recusar antes de qualquer importação. \\
+\small Apagar ao revogar, salvo escolha de manter & \small Manter os dados até um pedido de exclusão & \small A revogação encerra o tratamento; manter dados exige decisão explícita do titular e fica visível como conexão encerrada. \\
 \small Apagamento no vencimento ligado por padrão & \small Apagar só a pedido & \small Minimização por padrão; quem prefere manter o histórico desliga em Ajustes. \\
 \small Recuperação por link de uso único & \small Perguntas de segurança & \small Perguntas costumam ter respostas fáceis de descobrir; o link expira em 30 minutos, vale uma vez e prova o acesso à caixa de e-mail, e a redefinição encerra as sessões abertas. \\
 \small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
@@ -613,7 +615,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 113 testes: 112 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 116 testes: 115 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -772,7 +774,7 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
 \casoqa{QA-11}{Desconectar e apagar os dados}
   {QA-01 concluído; anotar o número de lançamentos em \emph{Gastos}.}
   {\item Em \emph{Ajustes}, clicar em \emph{Desconectar} na conexão.
-   \item Marcar \emph{Apagar também os dados que vieram desta conexão}.
+   \item Deixar desmarcada a opção \emph{Manter os dados importados}.
    \item Clicar em \emph{Desconectar e apagar}.
    \item Abrir \emph{Gastos} e o \emph{Histórico de acessos}.}
   {Conexão some de Ajustes; lançamentos importados somem de Gastos, os manuais ficam; histórico mostra ``Consentimento revogado'' e ``Dados apagados''.}
