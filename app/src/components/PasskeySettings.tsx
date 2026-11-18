@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Fingerprint, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import {
+  forgetPasskeyHere,
   localPasskeys,
   passkeyAddress,
+  passkeyHere,
   passkeysSupported,
   registerPasskey,
   type Passkey,
@@ -28,7 +30,8 @@ export function PasskeySettings() {
   const supported = passkeysSupported()
   const address = passkeyAddress()
   const mine = localPasskeys()
-  const active = passkeys?.some((passkey) => mine.includes(passkey.id))
+  const active =
+    !!passkeys?.length && (passkeyHere() || passkeys.some((passkey) => mine.includes(passkey.id)))
   return (
     <>
       <div className="settings-row">
@@ -70,12 +73,18 @@ export function PasskeySettings() {
                   load()
                 } catch (error) {
                   notify((error as Error).message)
+                  load()
                 } finally {
                   setBusy(false)
                 }
               }}
             >
-              <Fingerprint size={14} /> {busy ? 'Aguardando…' : 'Ativar neste aparelho'}
+              <Fingerprint size={14} />{' '}
+              {busy
+                ? 'Aguardando…'
+                : passkeys?.length
+                  ? 'Adicionar nova chave'
+                  : 'Ativar neste aparelho'}
             </button>
           ))}
       </div>
@@ -98,6 +107,7 @@ export function PasskeySettings() {
               onClick={async () => {
                 try {
                   await api(`/passkeys/${encodeURIComponent(passkey.id)}`, 'DELETE')
+                  forgetPasskeyHere()
                   notify('Biometria removida deste aparelho.')
                   load()
                 } catch (error) {

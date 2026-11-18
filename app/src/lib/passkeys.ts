@@ -21,11 +21,35 @@ function friendly(error: unknown): never {
   if (error instanceof Error && error.name === 'NotAllowedError')
     throw new Error('A confirmação foi cancelada ou expirou. Tente de novo.')
   if (error instanceof Error && error.name === 'InvalidStateError')
-    throw new Error('Este aparelho já tem uma passkey da Quitanda.')
+    throw new Error('Este aparelho já tem biometria ativa na Quitanda.')
   throw error
 }
 
 const LOCAL_KEY = 'quitanda-passkeys'
+const HERE_KEY = 'quitanda-passkey-here'
+
+/** True once the authenticator reported that it already holds one of this account's passkeys. */
+export function passkeyHere() {
+  try {
+    return localStorage.getItem(HERE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function forgetPasskeyHere() {
+  try {
+    localStorage.removeItem(HERE_KEY)
+  } catch {
+    /* storage unavailable: there is nothing to forget */
+  }
+}
+function rememberPasskeyHere() {
+  try {
+    localStorage.setItem(HERE_KEY, '1')
+  } catch {
+    /* storage unavailable: the settings row just keeps offering a new key */
+  }
+}
 
 /** Credential ids used on this browser; the server cannot tell which passkey belongs to which device. */
 export function localPasskeys(): string[] {
@@ -58,7 +82,10 @@ export async function registerPasskey() {
     options: PublicKeyCredentialCreationOptionsJSON
     challengeId: string
   }>('/passkeys/register/options', 'POST', {})
-  const response = await startRegistration({ optionsJSON: options }).catch(friendly)
+  const response = await startRegistration({ optionsJSON: options }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'InvalidStateError') rememberPasskeyHere()
+    return friendly(error)
+  })
   await api('/passkeys/register/verify', 'POST', { challengeId, response })
   rememberPasskey(response.id)
 }
