@@ -195,7 +195,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
     }
   }
 
-  const manualCards = data!.cards
+  const manualCards = data!.cards.filter((card) => !card.bank_account_id)
   return (
     <section
       className="prototype-panel settings-connections bank-connections"
