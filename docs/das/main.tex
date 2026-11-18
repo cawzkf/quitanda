@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.11}
+\versao{Versão 1.12}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -149,6 +149,26 @@ O MVP não usa blockchain nem contratos inteligentes. A decisão considerou trê
 \end{itemize}
 
 A lógica de negócio fica no domínio compartilhado (Seção~\ref{sec:decisoes}), centralizada e testada sem HTTP nem banco de dados. O requisito mais próximo de uma DLT é a trilha de auditoria imutável do consentimento (RF07, RNF06), hoje protegida pelo próprio banco de dados. O ponto de extensão previsto é ancorar periodicamente o hash dessa trilha numa rede permissionada, como prova de que o histórico não foi reescrito, sem levar dado pessoal para a cadeia. Num cenário futuro com iniciação de pagamento, a liquidação via DREX seria o caminho natural.
+
+\textbf{Contrato previsto (desenho, não implementado).} A Tabela~\ref{tab:ancora} descreve como essa extensão seria estruturada. Nenhum contrato foi escrito, compilado ou implantado no MVP.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}Y@{}}
+\toprule
+\cab{Elemento} & \cab{Desenho previsto} \\
+\midrule
+Rede & Permissionada e compatível com EVM, como Hyperledger Besu, com nós de participantes autorizados. \\
+Contrato & \texttt{AncoraAuditoria}, com \texttt{registrar(periodo, raiz, eventos)}, restrita ao papel de ancorador e sem aceitar período repetido, e \texttt{consultar(periodo)}. Não há função de alterar ou apagar. \\
+Fora da cadeia & Rotina diária lê os registros do período em \texttt{audit\_events}, calcula o HMAC-SHA-256 de cada um, com chave guardada fora do banco, e monta a árvore de Merkle. \\
+Na cadeia & Somente período, raiz, quantidade de eventos e data do registro. Nenhum dado pessoal, valor financeiro ou identificador de conta. \\
+Verificação & Recalcular a raiz a partir da trilha e comparar com a registrada; divergência indica histórico alterado e gera alerta. \\
+Isolamento & Interface na camada de aplicação e adaptador da rede na infraestrutura. As regras financeiras não mudam, e uma falha da rede deixa o período pendente sem bloquear o aplicativo. \\
+\bottomrule
+\end{tabularx}
+\caption{Desenho previsto para a ancoragem da trilha de auditoria.}
+\label{tab:ancora}
+\end{table}
 
 % ===========================================================================
 \section{Modelo de negócio}

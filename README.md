@@ -7,7 +7,7 @@ Organização financeira pessoal e do casal via Open Finance.
 - **Aplicação (piloto):** https://minhaquitanda.com.br (contas reais; Sandbox da Pluggy e MeuPluggy para e-mails autorizados)
 - **Demonstração:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
 - **Vídeo de demonstração:** [quitanda-tour.mp4](https://github.com/cawzkf/quitanda/releases/download/ap1/quitanda-tour.mp4) (tour pela aplicação com dados fictícios)
-- **Documento de Arquitetura de Software (DAS) v1.11:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.11.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
+- **Documento de Arquitetura de Software (DAS) v1.12:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.12.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
 
 ## 1. Informações do projeto
 
@@ -117,6 +117,32 @@ O MVP **não usa blockchain nem contratos inteligentes**, por decisão de projet
 - A LGPD exige eliminação dos dados. Gravar dado pessoal financeiro numa cadeia imutável conflitaria com o direito de eliminação do art. 18.
 
 O requisito que mais se aproxima de uma DLT é a **trilha de auditoria imutável** do consentimento. Hoje a imutabilidade é imposta pelo próprio banco de dados (só inserção). O ponto de extensão previsto é ancorar periodicamente o hash dessa trilha numa rede permissionada, como prova de que o histórico não foi reescrito, sem levar dado pessoal para a cadeia. Num cenário futuro com iniciação de pagamento, a liquidação via DREX seria o caminho natural.
+
+### Contrato previsto (desenho, não implementado)
+
+Nenhum contrato foi escrito, compilado ou implantado no MVP. A ancoragem da trilha seria estruturada assim:
+
+| Elemento | Desenho previsto |
+| --- | --- |
+| Rede | Permissionada e compatível com EVM, como Hyperledger Besu, com nós de participantes autorizados. |
+| Fora da cadeia | Rotina diária lê `audit_events` do período, calcula o HMAC-SHA-256 de cada registro, com chave guardada fora do banco, e monta a árvore de Merkle. |
+| Na cadeia | Somente período, raiz, quantidade de eventos e data do registro. Nenhum dado pessoal, valor financeiro ou identificador de conta. |
+| Verificação | Recalcular a raiz a partir da trilha e comparar com a registrada; divergência indica histórico alterado e gera alerta. |
+| Isolamento | Interface na camada de aplicação e adaptador da rede na infraestrutura. As regras financeiras não mudam, e uma falha da rede deixa o período pendente sem bloquear o aplicativo. |
+
+```solidity
+interface IAncoraAuditoria {
+    event AncoraRegistrada(uint32 indexed periodo, bytes32 raiz, uint32 eventos);
+
+    /// Restrita ao papel de ancorador; recusa período já registrado.
+    function registrar(uint32 periodo, bytes32 raiz, uint32 eventos) external;
+
+    function consultar(uint32 periodo)
+        external
+        view
+        returns (bytes32 raiz, uint32 eventos, uint64 registradoEm);
+}
+```
 
 ## 6. Segurança, LGPD, consentimento e autenticação
 
