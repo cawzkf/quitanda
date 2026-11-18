@@ -1,6 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateSummary, ledgerTotals } from '../shared/finance.ts'
+import {
+  calculateSummary,
+  cardRefund,
+  categorizedSpending,
+  categorySpending,
+  ledgerTotals,
+} from '../shared/finance.ts'
 import { evaluateWish, monthEndBalance } from '../shared/projection.ts'
 import type { Bill, CreditCard, Entry, Settings, Snapshot, Wish } from '../shared/types.ts'
 
@@ -127,4 +133,40 @@ test('desejo futuro: usa o limite que o plano libera até a compra', () => {
 
   // Assert
   assert.deepEqual(verdict.limit, { available: 100_000, gap: 0 })
+})
+
+test('estorno no cartão: abate o gasto da categoria e não vira receita', () => {
+  // Arrange
+  const entries = [
+    entry({ card_id: 'cartao', category: 'Mercado', amount: 10_000 }),
+    entry({ kind: 'income', card_id: 'cartao', category: 'Mercado', amount: 4_000 }),
+  ]
+
+  // Act
+  const result = summary(entries)
+
+  // Assert
+  assert.equal(result.spent, 6_000)
+  assert.equal(result.income, 0)
+  assert.deepEqual(result.categories, [{ name: 'Mercado', amount: 6_000 }])
+})
+
+test('estorno no cartão: crédito de parcelamento não abate gasto e estorno total some da categoria', () => {
+  // Arrange
+  const credit = entry({
+    kind: 'income',
+    card_id: 'cartao',
+    category: 'Outros',
+    description: 'Crédito de parcelamento',
+  })
+  const purchase = entry({ card_id: 'cartao', category: 'Lazer', amount: 3_000 })
+  const refund = entry({ kind: 'income', card_id: 'cartao', category: 'Lazer', amount: 3_000 })
+
+  // Act
+  const totals = categorySpending([purchase, refund], categorizedSpending)
+
+  // Assert
+  assert.equal(cardRefund(credit), false)
+  assert.equal(summary([credit]).spent, 0)
+  assert.equal(totals.has('Lazer'), false)
 })

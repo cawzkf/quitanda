@@ -14,7 +14,7 @@ import {
   suggestedCategory,
   unclassified,
 } from '../lib/spending'
-import { laterInstallment, ownMoney } from '../../shared/finance'
+import { cardRefund, laterInstallment, ownMoney } from '../../shared/finance'
 import { MonthField, MonthPicker } from '../components/ui/MonthPicker'
 import { Button } from '../components/ui/Button'
 import { Empty } from '../components/ui/Empty'
@@ -86,13 +86,19 @@ export default function Spending() {
       )
   }
   const monthEntries = data!.entries.filter(
-    (entry) => entry.date.startsWith(month) && entry.kind === type,
+    (entry) =>
+      entry.date.startsWith(month) && (cardRefund(entry) ? 'expense' : entry.kind) === type,
   )
   const picked = monthEntries.filter((entry) => selected.has(entry.id))
   const deletable = picked.filter((entry) => !entry.bank_account_id)
   const total = monthEntries
-    .filter((entry) => !laterInstallment(entry.installment) && !ownMoney(entry))
-    .reduce((sum, entry) => sum + entry.amount, 0)
+    .filter(
+      (entry) =>
+        !laterInstallment(entry.installment) &&
+        !ownMoney(entry) &&
+        (type === 'expense' || !entry.card_id),
+    )
+    .reduce((sum, entry) => sum + (cardRefund(entry) ? -entry.amount : entry.amount), 0)
   const query = search.trim().toLocaleLowerCase('pt-BR')
   const filtered = monthEntries.filter(
     (entry) =>

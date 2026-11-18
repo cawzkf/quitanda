@@ -12,7 +12,12 @@ import {
   unclassified,
 } from '../lib/spending'
 import { money } from '../lib/money'
-import { laterInstallment, ownMoney } from '../../shared/finance'
+import {
+  cardRefund,
+  categorizedSpending,
+  categorySpending,
+  laterInstallment,
+} from '../../shared/finance'
 import { CategoryIcon } from './CategoryIcon'
 
 export function SpendingLedger({
@@ -32,15 +37,10 @@ export function SpendingLedger({
 }) {
   const { data, session, mutate, notify } = useApp()
   const [busy, setBusy] = useState<string | null>(null)
-  const totals = new Map<string, number>()
-  for (const entry of data!.entries)
-    if (
-      entry.kind === 'expense' &&
-      entry.date.startsWith(data!.month) &&
-      !laterInstallment(entry.installment) &&
-      !ownMoney(entry)
-    )
-      totals.set(entry.category, (totals.get(entry.category) ?? 0) + entry.amount)
+  const totals = categorySpending(
+    data!.entries.filter((entry) => entry.date.startsWith(data!.month)),
+    categorizedSpending,
+  )
   const changeCategory = async (entry: Entry, category: string) => {
     setBusy(entry.id)
     try {
@@ -61,7 +61,14 @@ export function SpendingLedger({
     <section className="spending-day" key={date}>
       <header>
         <h2>{dayLabel(date, data!.today)}</h2>
-        <span>{money(entries.reduce((sum, entry) => sum + entry.amount, 0))}</span>
+        <span>
+          {money(
+            entries.reduce(
+              (sum, entry) => sum + (cardRefund(entry) ? -entry.amount : entry.amount),
+              0,
+            ),
+          )}
+        </span>
       </header>
       <ul>
         {entries.map((item) => {

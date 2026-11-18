@@ -1,5 +1,5 @@
 import type { Snapshot } from './types'
-import { laterInstallment, ownMoney } from './finance.ts'
+import { categorizedSpending, categorySpending, debtPayments } from './finance.ts'
 import { plannedDebt, plannedSpending, projectBalances } from './projection.ts'
 import { confident, searchHelp, type HelpTopic, type LearnedVocabulary } from './help.ts'
 
@@ -168,9 +168,7 @@ function answerIntent(intent: string | null, content: string, data: Snapshot): s
   const current = data.entries.filter(
     (entry) => entry.date.startsWith(data.month) && entry.date <= data.today,
   )
-  const spending = current.filter(
-    (entry) => entry.kind === 'expense' && !laterInstallment(entry.installment) && !ownMoney(entry),
-  )
+  const spending = current.filter(categorizedSpending)
   const pending = data.bills
     .filter((bill) => !bill.paid_entry_id && bill.due_date.slice(0, 7) <= data.month)
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id))
@@ -245,7 +243,7 @@ function answerIntent(intent: string | null, content: string, data: Snapshot): s
   if (intent === 'gastos') {
     if (category) {
       const entries = spending.filter((entry) => entry.category === category)
-      const total = entries.reduce((sum, entry) => sum + entry.amount, 0)
+      const total = categorySpending(current, categorizedSpending).get(category) ?? 0
       const limit = data.categoryLimits.find((limit) => limit.category === category)
       return (
         prefix +
@@ -255,9 +253,7 @@ function answerIntent(intent: string | null, content: string, data: Snapshot): s
           : ' Não há limite definido para essa categoria neste mês.')
       )
     }
-    const debtPaid = spending
-      .filter((entry) => entry.category === 'Dívidas')
-      .reduce((sum, entry) => sum + entry.amount, 0)
+    const debtPaid = debtPayments(current).reduce((sum, entry) => sum + entry.amount, 0)
     return (
       prefix +
       `Os gastos registrados somam ${money(data.summary.spent)}, sem pagamentos de dívidas (${money(debtPaid)}). ` +

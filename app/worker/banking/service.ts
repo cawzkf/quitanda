@@ -92,6 +92,7 @@ function cents(value: number) {
     throw new HttpError(502, 'Valor bancário fora do limite suportado.')
   return result
 }
+const REFUND_PREFIX = /^(estorno|reembolso|devolu[cç][aã]o)(\s+(de|da|do))?[\s:-]*/i
 const maskedNumber = (number?: string | null) =>
   number ? `•••• ${number.replace(/\D/g, '').slice(-4)}` : '••••'
 const synced = (type: string, currency: string) =>
@@ -678,6 +679,23 @@ export async function syncConnection(
           const base = importBase(entry)
           previousIds.set(base, [...(previousIds.get(base) ?? []), entry])
         }
+      const refundCategory = (row: (typeof rows)[number]) => {
+        if (!cardId || row.kind !== 'income') return undefined
+        const key = merchantKey(row.description.replace(REFUND_PREFIX, ''))
+        const saved = existing.find(
+          (entry) =>
+            entry.bank_account_id === accountId &&
+            entry.kind === 'expense' &&
+            entry.category !== 'Sem categoria' &&
+            merchantKey(entry.description) === key,
+        )
+        if (saved) return saved.category
+        if (merchants.has(key)) return merchants.get(key)
+        const purchase = rows.find(
+          (other) => other.kind === 'expense' && merchantKey(other.description) === key,
+        )
+        return purchase ? categoryFor(purchase, true) : undefined
+      }
       const seen = new Map<string, string>()
       for (const row of rows) {
         const signature = importBase(row)
@@ -718,7 +736,9 @@ export async function syncConnection(
           category:
             previousEntry && previousEntry.category !== 'Sem categoria'
               ? previousEntry.category
-              : (merchants.get(merchantKey(row.description)) ?? categoryFor(row, cardId !== null)),
+              : (refundCategory(row) ??
+                merchants.get(merchantKey(row.description)) ??
+                categoryFor(row, cardId !== null)),
           amount: row.amount,
           date: row.date,
           import_key: row.pending

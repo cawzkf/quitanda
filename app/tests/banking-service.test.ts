@@ -1091,3 +1091,60 @@ test('reconexão: novo consentimento continua as mesmas contas, sem duplicar sal
   assert.deepEqual({ ...bank }, { connection_id: 'second', balance: 150_000 })
   assert.deepEqual({ ...saved }, { category: 'Mercado', bank_active: 1 })
 })
+
+test('estorno: crédito no cartão herda a categoria da compra do mesmo estabelecimento', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const date = todayInManaus()
+  sqlite.exec(
+    "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status) VALUES ('refunds','alice','item-r','Banco','UPDATED')",
+  )
+  const transaction = (id: string, description: string, type: string, category: string | null) => ({
+    id,
+    description,
+    amount: 30,
+    date,
+    type,
+    status: 'POSTED',
+    currencyCode: 'BRL',
+    category,
+  })
+  const client = {
+    getItem: async (id: string) => ({
+      id,
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      connector: { id: 1, name: 'Banco', isOpenFinance: false, isSandbox: true },
+    }),
+    getAccounts: async () => [
+      {
+        id: 'card-r',
+        itemId: 'item-r',
+        name: 'Cartão',
+        type: 'CREDIT',
+        number: '0009',
+        balance: 0,
+        currencyCode: 'BRL',
+        creditData: { creditLimit: 1000 },
+      },
+    ],
+    getTransactions: async () => [
+      transaction('refund', 'Estorno de Uber Trip', 'CREDIT', null),
+      transaction('buy', 'Uber Trip', 'DEBIT', 'Taxi and ride-hailing'),
+    ],
+  }
+  const connection = sqlite.prepare("SELECT * FROM bank_connections WHERE id='refunds'").get()
+
+  // Act
+  await syncConnection(
+    { DB: db, PLUGGY_SANDBOX: 'true' } as Env,
+    connection as never,
+    client as never,
+  )
+  const refund = sqlite.prepare("SELECT category,kind FROM entries WHERE kind='income'").get()
+
+  // Assert
+  assert.deepEqual({ ...refund }, { category: 'Transporte', kind: 'income' })
+})

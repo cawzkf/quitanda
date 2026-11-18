@@ -1,20 +1,15 @@
 import { useApp } from '../state/useApp'
 import { categoryLabel, limitCategories } from '../lib/spending'
 import { money } from '../lib/money'
-import { laterInstallment, ownMoney } from '../../shared/finance'
+import { categorizedSpending, categorySpending } from '../../shared/finance'
 import { CategoryIcon } from './CategoryIcon'
 
 export function SpendingLimits({ onEdit }: { onEdit: () => void }) {
   const { data } = useApp()
-  const spent = new Map<string, number>()
-  for (const entry of data!.entries)
-    if (
-      entry.kind === 'expense' &&
-      entry.date.startsWith(data!.month) &&
-      !laterInstallment(entry.installment) &&
-      !ownMoney(entry)
-    )
-      spent.set(entry.category, (spent.get(entry.category) ?? 0) + entry.amount)
+  const spent = categorySpending(
+    data!.entries.filter((entry) => entry.date.startsWith(data!.month)),
+    categorizedSpending,
+  )
   const visible = limitCategories.filter(
     (category, index) =>
       index < 5 ||

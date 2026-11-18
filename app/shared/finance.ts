@@ -232,6 +232,31 @@ export const budgetSpending = (entry: Entry) =>
   !ownMoney(entry) &&
   !laterInstallment(entry.installment)
 
+/** Expenses shown by category, debt payments included. */
+export const categorizedSpending = (entry: Entry) =>
+  entry.kind === 'expense' && !ownMoney(entry) && !laterInstallment(entry.installment)
+
+const NOT_A_REFUND = /parcelamento|limite convertido|pagamento/i
+
+/** A purchase returned on the card: it lowers spending and is never income. */
+export const cardRefund = (entry: Entry) =>
+  entry.kind === 'income' &&
+  !!entry.card_id &&
+  entry.category !== 'Dívidas' &&
+  !ownMoney(entry) &&
+  !NOT_A_REFUND.test(entry.description)
+
+/** Spending per category net of card refunds; categories fully refunded are left out. */
+export function categorySpending(entries: Entry[], counted = budgetSpending) {
+  const totals = new Map<string, number>()
+  for (const entry of entries) {
+    const signed = counted(entry) ? entry.amount : cardRefund(entry) ? -entry.amount : 0
+    if (signed) totals.set(entry.category, (totals.get(entry.category) ?? 0) + signed)
+  }
+  for (const [category, amount] of totals) if (amount <= 0) totals.delete(category)
+  return totals
+}
+
 export type LedgerTotals = { net: number; manualNet: number }
 
 /** Money that really left the account to pay debt; installments on a card are not payments. */
@@ -282,7 +307,14 @@ export function calculateSummary(
   const income = current
     .filter((entry) => entry.kind === 'income' && !entry.card_id && !ownMoney(entry))
     .reduce((n, entry) => n + entry.amount, 0)
-  const spent = current.filter(budgetSpending).reduce((n, entry) => n + entry.amount, 0)
+  const spent = Math.max(
+    0,
+    current.reduce(
+      (n, entry) =>
+        n + (budgetSpending(entry) ? entry.amount : cardRefund(entry) ? -entry.amount : 0),
+      0,
+    ),
+  )
   const debtPaid = debtPayments(current).reduce((n, entry) => n + entry.amount, 0)
   const balance =
     bankBalance === undefined
@@ -303,12 +335,7 @@ export function calculateSummary(
     0,
     Math.floor(Math.min(available, budgetRemaining) / daysRemaining),
   )
-  const categoryTotals = new Map<string, number>()
-  current
-    .filter(budgetSpending)
-    .forEach((entry) =>
-      categoryTotals.set(entry.category, (categoryTotals.get(entry.category) ?? 0) + entry.amount),
-    )
+  const categoryTotals = categorySpending(current)
   const oneOff = current
     .filter((entry) => entry.one_off && budgetSpending(entry))
     .reduce((n, entry) => n + entry.amount, 0)
