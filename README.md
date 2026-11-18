@@ -7,7 +7,7 @@ Organização financeira pessoal e do casal via Open Finance.
 - **Aplicação (piloto):** https://minhaquitanda.com.br (contas reais; Sandbox da Pluggy e MeuPluggy para e-mails autorizados)
 - **Demonstração:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
 - **Vídeo de demonstração:** [quitanda-tour.mp4](https://github.com/cawzkf/quitanda/releases/download/ap1/quitanda-tour.mp4) (tour pela aplicação com dados fictícios)
-- **Documento de Arquitetura de Software (DAS) v1.13:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.13.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
+- **Documento de Arquitetura de Software (DAS) v1.14:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.14.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
 
 ## 1. Informações do projeto
 
@@ -226,7 +226,7 @@ Erros com código HTTP e corpo JSON padronizado (400, 401, 403, 409, 413, 422, 4
 | Bancos reais dependem do contrato de produção com o agregador | Piloto com Sandbox e MeuPluggy; servidor preparado para Open Finance regulado. |
 | Limites do provedor (120 dias, 500 transações por sincronização) | Nada é aplicado acima do limite; histórico antigo pela importação de extrato. |
 | Provedor indisponível na apresentação | Importação manual por CSV, OFX e PDF; demonstração ensaiada antes. |
-| Cifragem em repouso ainda não implantada | Piloto fechado, com MeuPluggy só para e-mails autorizados, até a migração de infraestrutura com volume cifrado e chave externa. |
+| Cifragem em repouso ainda não implantada | Dados reais pelo MeuPluggy só para e-mails autorizados, até a migração de infraestrutura com volume cifrado e chave externa. |
 
 ### Complexidade
 
@@ -277,11 +277,11 @@ npm run test:e2e
 npm run format:check
 ```
 
-São 103 testes de unidade (102 aprovados e 1 opcional, que depende de um extrato real) e 24 cenários de navegador. Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
+São 109 testes de unidade (108 aprovados e 1 opcional, que depende de um extrato real) e 24 cenários de navegador. Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
 
 ## Regras dos números
 
-- Saldo = saldo inicial + receitas recebidas − despesas registradas até hoje. Com banco conectado, usa o disponível informado pelo banco, mais o saldo inicial manual e os lançamentos manuais não associados ao banco.
+- Saldo = saldo inicial + receitas recebidas − despesas da conta até hoje. Compra no cartão só sai do saldo quando a fatura é paga, e crédito lançado no cartão não é receita. Com banco conectado, usa o disponível informado pelo banco, mais o saldo inicial manual e os lançamentos manuais não associados ao banco.
 - Receita mensal prevista serve para projeções; não antecipa receitas no saldo.
 - Orçamento de gastos exclui Dívidas (reserva separada), Investimentos e parcelas de cartão a partir da 2ª.
 - Pagar uma conta gera um gasto e remove sua reserva na mesma transação; repetir a mesma solicitação de pagamento de cartão não registra outro pagamento.
