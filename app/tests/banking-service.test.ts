@@ -1010,3 +1010,84 @@ test('Nossa banca: mostra a banca pessoal de quem escolheu, menos desejos com o 
     ['bike'],
   )
 })
+
+test('reconexão: novo consentimento continua as mesmas contas, sem duplicar saldo, cartão ou lançamentos', async (t) => {
+  // Arrange
+  const { sqlite, db } = database()
+  t.after(() => sqlite.close())
+  const date = todayInManaus()
+  const add = (id: string, item: string, extra = '') =>
+    sqlite.exec(
+      `INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status${extra ? ',disconnected_at' : ''}) VALUES ('${id}','alice','${item}','Banco','UPDATED'${extra})`,
+    )
+  const client = (suffix: string, balance: number) => ({
+    getItem: async (id: string) => ({
+      id,
+      clientUserId: 'alice',
+      status: 'UPDATED',
+      executionStatus: 'SUCCESS',
+      connector: { id: 1, name: 'Banco', isOpenFinance: false, isSandbox: true },
+    }),
+    getAccounts: async () => [
+      {
+        id: `bank-${suffix}`,
+        itemId: suffix,
+        name: 'Conta',
+        type: 'BANK',
+        number: '0001',
+        balance,
+        currencyCode: 'BRL',
+      },
+      {
+        id: `card-${suffix}`,
+        itemId: suffix,
+        name: 'Cartão',
+        type: 'CREDIT',
+        number: '0002',
+        balance: 200,
+        currencyCode: 'BRL',
+        creditData: { creditLimit: 1000 },
+      },
+    ],
+    getTransactions: async (account: string) =>
+      account.startsWith('bank')
+        ? [
+            {
+              id: `tx-${suffix}`,
+              description: 'Mercado',
+              amount: 50,
+              date,
+              type: 'DEBIT',
+              status: 'POSTED',
+              currencyCode: 'BRL',
+              category: null,
+            },
+          ]
+        : [],
+  })
+  const env = { DB: db, PLUGGY_SANDBOX: 'true' } as Env
+  const connection = (id: string) =>
+    sqlite.prepare('SELECT * FROM bank_connections WHERE id=?').get(id)
+  add('first', 'item-1')
+  await syncConnection(env, connection('first') as never, client('1', 1000) as never)
+  sqlite.exec(
+    "UPDATE entries SET category='Mercado'; UPDATE bank_connections SET disconnected_at='2026-01-01',status='DISCONNECTED' WHERE id='first'",
+  )
+  add('second', 'item-2')
+
+  // Act
+  await syncConnection(env, connection('second') as never, client('2', 1500) as never)
+  const count = (table: string) =>
+    (sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get() as { n: number }).n
+  const bank = sqlite
+    .prepare("SELECT connection_id,balance FROM bank_accounts WHERE type='BANK'")
+    .get()
+  const saved = sqlite.prepare('SELECT category,bank_active FROM entries').get()
+
+  // Assert
+  assert.equal(count('bank_accounts'), 2)
+  assert.equal(count('cards'), 1)
+  assert.equal(count('entries'), 1)
+  assert.deepEqual({ ...bank }, { connection_id: 'second', balance: 150_000 })
+  assert.deepEqual({ ...saved }, { category: 'Mercado', bank_active: 1 })
+})

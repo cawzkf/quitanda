@@ -92,6 +92,8 @@ function cents(value: number) {
     throw new HttpError(502, 'Valor bancário fora do limite suportado.')
   return result
 }
+const maskedNumber = (number?: string | null) =>
+  number ? `•••• ${number.replace(/\D/g, '').slice(-4)}` : '••••'
 const synced = (type: string, currency: string) =>
   (type === 'BANK' || type === 'CREDIT') && currency === 'BRL'
 
@@ -369,6 +371,8 @@ export async function purgeConnectionData(db: D1Database, connectionId: string, 
   return { entries: counted?.entries ?? 0, accounts: counted?.accounts ?? 0 }
 }
 
+type RetiredAccount = { name: string; type: string; currency: string; number_masked: string }
+
 /** Fetch every page before changing balances. A lease fences simultaneous sync/revoke requests. */
 export async function syncConnection(
   env: Env,
@@ -485,7 +489,7 @@ export async function syncConnection(
         .bind(connection.owner_id)
         .all<Entry>()
     ).results
-    const savedAccounts = accounts.length
+    const currentAccounts = accounts.length
       ? (
           await db
             .prepare(
@@ -501,6 +505,31 @@ export async function syncConnection(
             }>()
         ).results
       : []
+    // A new consent gives the same account new provider ids: continue its history, never add a copy.
+    const retired = (
+      await db
+        .prepare(
+          'SELECT a.id,a.owner_id,a.connection_id,a.provider_account_id,a.name,a.type,a.currency,a.number_masked,c.disconnected_at FROM bank_accounts a JOIN bank_connections c ON c.id=a.connection_id WHERE a.owner_id=? AND c.id<>? AND c.disconnected_at IS NOT NULL ORDER BY c.disconnected_at DESC',
+        )
+        .bind(connection.owner_id, connection.id)
+        .all<(typeof currentAccounts)[number] & RetiredAccount>()
+    ).results.filter((row) => !currentAccounts.some((saved) => saved.id === row.id))
+    const adopted = new Map<string, string>()
+    const savedAccounts = [...currentAccounts]
+    for (const account of accounts) {
+      if (savedAccounts.some((saved) => saved.provider_account_id === account.id)) continue
+      const masked = maskedNumber(account.number)
+      const index = retired.findIndex(
+        (row) =>
+          row.type === account.type &&
+          row.currency === account.currencyCode &&
+          (/\d/.test(masked) ? row.number_masked === masked : row.name === account.name),
+      )
+      if (index < 0) continue
+      const [row] = retired.splice(index, 1)
+      adopted.set(account.id, row.id)
+      savedAccounts.push({ ...row, provider_account_id: account.id })
+    }
     const savedCards = savedAccounts.length
       ? (
           await db
@@ -550,7 +579,13 @@ export async function syncConnection(
           throw new HttpError(409, 'Esta conta já está conectada. Atualize a conexão existente.')
       }
       const accountId = saved?.id ?? crypto.randomUUID()
-      const masked = account.number ? `•••• ${account.number.replace(/\D/g, '').slice(-4)}` : '••••'
+      const masked = maskedNumber(account.number)
+      if (adopted.has(account.id))
+        statements.push(
+          db
+            .prepare(`UPDATE bank_accounts SET provider_account_id=? WHERE id=? AND ${fence}`)
+            .bind(account.id, accountId, connection.id, lock),
+        )
       statements.push(
         db
           .prepare(
@@ -634,6 +669,15 @@ export async function syncConnection(
         ...rows.filter((row) => !row.pending),
         ...existing.filter((entry) => entry.bank_account_id === accountId && !entry.bank_pending),
       ]
+      const keys = new Set(rows.map((row) => row.key))
+      const previousIds = new Map<string, Entry[]>()
+      if (adopted.has(account.id))
+        for (const entry of existing) {
+          if (entry.bank_account_id !== accountId || entry.bank_pending) continue
+          if (keys.has(entry.bank_transaction_id ?? '')) continue
+          const base = importBase(entry)
+          previousIds.set(base, [...(previousIds.get(base) ?? []), entry])
+        }
       const seen = new Map<string, string>()
       for (const row of rows) {
         const signature = importBase(row)
@@ -646,9 +690,10 @@ export async function syncConnection(
             )
           continue
         }
-        const bankEntry = existing.find(
-          (entry) => entry.bank_account_id === accountId && entry.bank_transaction_id === row.key,
-        )
+        const bankEntry =
+          existing.find(
+            (entry) => entry.bank_account_id === accountId && entry.bank_transaction_id === row.key,
+          ) ?? (row.pending ? undefined : previousIds.get(signature)?.shift())
         if (row.pending && ((bankEntry && !bankEntry.bank_pending) || postedTwin(row, posted)))
           continue
         seen.set(row.key, signature)
