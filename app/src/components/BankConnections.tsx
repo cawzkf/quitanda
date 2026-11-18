@@ -108,7 +108,7 @@ function RetainedConnection({
           Conexão encerrada
         </span>
       </div>
-      <div className="bank-consent" data-state="expired">
+      <div className="bank-consent" data-state="soon">
         <dl>
           <div>
             <dt>Autorizado em</dt>
