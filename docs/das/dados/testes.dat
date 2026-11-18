@@ -1,9 +1,13 @@
 area;unidade
-Sincronizacao Open Finance;13
+Sincronizacao Open Finance;14
 Cliente Pluggy;15
 Saldo bancario e parcelas;5
-Calculos e importacao;14
-Conversa (regras);8
+Calculos e importacao;21
+Cenario de um mes;7
+Juros embutidos;4
+Importacao OFX;4
+Conversa (regras);10
+Ajuda (busca);2
 Boleto;5
 Servidor e migracoes;3
 Passkeys;1

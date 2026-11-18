@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.10}
+\versao{Versão 1.11}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -30,7 +30,7 @@ O Open Finance permite que o titular autorize, no app do próprio banco, a leitu
 
 \subsection{Motivação}
 
-O Quitanda substitui o projeto anterior da disciplina, o MVP Prisma (agregação de contas via Open Finance). O Prisma tratava a agregação e o ciclo de consentimento; o Quitanda cobre esse escopo com dados de instituições reais, por meio de um agregador, inclusive painel de consentimentos, expiração, revogação com descarte e trilha de auditoria, e vai além: plano de quitação de dívidas, leitura de faturas e parcelas do cartão, contas a pagar e a tela de Desejos.
+A pergunta que guia o produto é ``isso cabe no meu mês?''. Para respondê-la com segurança, o Quitanda lê dados de instituições reais por meio de um agregador, com painel de consentimentos, expiração, revogação com descarte e trilha de auditoria, e transforma esses dados em decisão: plano de quitação de dívidas, leitura de faturas e parcelas do cartão, contas a pagar, Desejos e respostas diretas no Conversar.
 
 \subsection{Objetivo do sistema}
 
@@ -45,6 +45,7 @@ Objetivos específicos:
   \item Garantir os direitos do titular, inclusive a exclusão da conta e dos dados pela própria interface.
   \item Separar registros pessoais (\emph{Minha banca}) e compartilhados (\emph{Nossa banca}), com isolamento imposto pelo servidor.
   \item Oferecer login por passkey, leitura de boleto no navegador e simulação de compras planejadas.
+  \item Responder perguntas sobre os próprios números e sobre o uso do app (Conversar), por regras, sem modelo de linguagem e sem enviar dados a outro serviço.
 \end{enumerate}
 
 \subsection{Delimitação de escopo}
@@ -72,7 +73,8 @@ Conectar banco & Token curto emitido pelo servidor, widget da Pluggy, consentime
 Ver a situação do mês & Saldo, limite diário, reservas de contas e de dívidas, gastos por categoria e andamento da quitação. \\
 Acompanhar o cartão & Fatura aberta, faturas futuras já comprometidas pelas parcelas, compras pendentes, limite e dívida. \\
 Pagar contas & Cadastro manual ou pelo boleto; baixa automática quando o débito aparece no banco. \\
-Planejar & Plano de quitação, projeção de três ou seis meses e Desejos (``Cabe'', ``Cabe, mas aperta'', ``Não cabe ainda''). \\
+Planejar & Plano de quitação, projeção de três ou seis meses e Desejos (``Cabe'', ``Cabe, mas aperta'', ``Não cabe ainda''), com os juros embutidos no parcelado ``sem juros'' em relação ao preço à vista. \\
+Conversar & Perguntas como ``quanto posso gastar por dia?'' respondidas com os mesmos cálculos das telas, e ajuda de uso com busca tolerante a erro de digitação. \\
 Compartilhar & Convite de uso único para a Nossa banca; conexões bancárias continuam pessoais. \\
 Gerenciar consentimentos & Painel em Ajustes com instituição, data de concessão, validade, escopo e situação; aviso quando faltam até 30 dias. \\
 Ver histórico de acessos & Lista de concessões, consultas, revogações, vencimentos, dados apagados e tentativas negadas. \\
@@ -83,34 +85,13 @@ Confirmar e-mail e recuperar acesso & Link de confirmação ao criar a conta, co
 \end{tabularx}
 \end{table}
 
-\begin{destaque}{Dados reais com consentimento e instância de demonstração}
-A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. O Quitanda não mantém lista própria de instituições: em produção, conecta qualquer instituição de Open Finance regulado disponível no agregador e habilitada no contrato, com várias conexões por pessoa. Hoje, só instituições de teste estão habilitadas; no ambiente de testes (Sandbox), apenas instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. A instância publicada (\url{https://demo.minhaquitanda.com.br}) roda em servidor próprio no modo demonstração, com banco de dados separado que aceita somente as instituições fictícias da Pluggy, sem dado financeiro real.
+\begin{destaque}{Dados reais com consentimento: piloto e demonstração}
+A integração usa a Pluggy, agregador que conecta aplicações às instituições participantes do Open Finance. O Quitanda não mantém lista própria de instituições: em produção, conecta qualquer instituição de Open Finance regulado disponível no agregador e habilitada no contrato, com várias conexões por pessoa. Hoje, só o ambiente de testes (Sandbox) está habilitado: instituições fictícias e o conector MeuPluggy, que dá acesso às contas reais da própria titular das credenciais. Duas instâncias rodam no servidor próprio, cada uma com banco de dados separado:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Piloto} (\url{https://minhaquitanda.com.br}): contas reais, com as instituições fictícias e o MeuPluggy; o MeuPluggy só aparece para e-mails confirmados e autorizados na configuração do servidor.
+  \item \textbf{Demonstração} (\url{https://demo.minhaquitanda.com.br}): aceita somente as instituições fictícias da Pluggy, sem dado financeiro real, com faixa de aviso na interface.
+\end{itemize}
 \end{destaque}
-
-\subsection{Relação com o MVP Prisma}
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}R{4.6cm}Y@{}}
-\toprule
-\cab{Item do Prisma} & \cab{Como o Quitanda trata} \\
-\midrule
-RF03: sem credencial bancária na plataforma & Atende. Consentimento dado no app do banco; o servidor confere o dono da conexão antes de associar (Seção~\ref{sec:sequencia}). \\
-RF02: escopo e prazo do consentimento & Atende. Data de concessão, validade e escopo vêm do provedor e ficam registrados na conexão (RF04). \\
-RF04: confirmação explícita & Atende. Depois da autorização no banco, a tela Confirmar compartilhamento mostra instituição, dados lidos, validade e finalidade; sem a confirmação, o servidor não ativa a conexão (RF03). \\
-RF05: revogação a qualquer momento & Atende. Desconectar revoga o consentimento no provedor e interrompe as consultas (RF06). \\
-RF06: expiração com descarte & Atende. Vencido, o consentimento bloqueia novas consultas e, com a preferência ligada por padrão, os dados importados daquela conexão são apagados automaticamente (RF05). \\
-RF07: painel de consentimentos & Atende. Instituição, concessão, validade, escopo e situação em Ajustes (RF04). \\
-RF10 e RNF06: trilha de auditoria imutável & Atende. A trilha só aceita inserção; o próprio banco de dados recusa alteração e exclusão de registros (RF07). \\
-RF01: sessão em JWT de curta duração & Substituída por sessão opaca e revogável, que vence após 12 horas sem uso e nunca passa de 7 dias (RNF02 e Seção~\ref{sec:decisoes}). \\
-RNF01: cifragem em repouso (AES-256) e TLS 1.3 & TLS 1.3 atende, com versões antigas recusadas. A cifragem em repouso fica para o volume do servidor, com chave fora dele, na migração de infraestrutura (Seção~\ref{sec:guia}). \\
-RNF03: OAuth2 com PKCE & Executado pelo agregador junto à instituição; passa a ser do Quitanda na participação direta (Seção~\ref{sec:guia}). \\
-RNF08: até 500 ms (p95) & Atende: cerca de 300 ms medidos na instância publicada (RNF10). \\
-Instituição detentora simulada & Substituída por instituições reais via agregador, e por instituições fictícias da Pluggy na demonstração. \\
-Além do Prisma & Plano de quitação, faturas e parcelas, contas a pagar, Desejos, Nossa banca e passkeys. \\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 % ===========================================================================
 \subsection{Aderência ao guia do projeto}
@@ -286,7 +267,7 @@ As metas numéricas de cada fase são mantidas em documento interno e revisadas 
 % ===========================================================================
 \section{Pesquisa técnica}
 
-A pesquisa segue as três fases usadas no Prisma, agora orientadas a dados reais.
+A pesquisa foi organizada em três fases, orientadas a dados reais.
 
 \subsection{Fase 1: ecossistema e agregador}
 
@@ -341,6 +322,7 @@ RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras
 RF14 & A pessoa deve poder excluir a própria conta pela interface, com senha e confirmação digitada; as conexões bancárias são revogadas antes, e nada é apagado se a revogação falhar. \\
 RF15 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
 RF16 & A pessoa deve confirmar o e-mail por link enviado na criação da conta, válido por 48 horas e reenviável em Ajustes; recursos sensíveis exigem e-mail confirmado. ``Esqueci minha senha'' deve enviar link de uso único válido por 30 minutos, com a mesma resposta exista ou não a conta, e a redefinição deve encerrar todas as sessões abertas. \\
+RF17 & O Conversar deve responder perguntas sobre saldo, limite diário, orçamento, gastos, receitas, contas, projeção e quitação da banca autorizada, com os mesmos cálculos das telas e sem alterar dados; perguntas de uso devem ser atendidas por busca nos tópicos de ajuda, tolerante a erro de digitação, que aprende as palavras de cada pessoa. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -389,6 +371,7 @@ RF13 & Figura~\ref{fig:desejo} (atividade) & Telas de Plano, Projeção e Desejo
 RF14 & Seção~\ref{sec:lgpd} (LGPD) & Exclusão de conta \\
 RF15 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
 RF16 & Seção~\ref{sec:lgpd} (segurança) & Rotas de autenticação, envio de e-mail transacional, tela de entrada e Ajustes \\
+RF17 & Seção~\ref{sec:api} (API) & Motor de regras do Conversar, busca de ajuda e rotas de mensagens \\
 RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Aplicação em contêiner no servidor próprio \\
 RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador de banco \\
 \bottomrule
@@ -559,6 +542,8 @@ API REST em JSON, autenticada por cookie de sessão no perímetro da aplicação
 \small GET, PATCH & \small\texttt{/api/privacy} & \small Consulta e altera a preferência de apagamento no vencimento (RF05). \\
 \small POST & \small\texttt{/api/account/delete} & \small Exclui a conta com senha; revoga as conexões antes (RF14). \\
 \small GET & \small\texttt{/api/export} & \small Exporta em JSON o estado da banca selecionada. \\
+\small GET, POST & \small\texttt{/api/messages} & \small Histórico e nova pergunta no Conversar, limitados ao login e à banca (RF17). \\
+\small DELETE & \small\texttt{/api/messages} & \small Nova conversa: apaga o histórico desse login nessa banca (RF17). \\
 \end{longtable}
 
 Erros seguem código HTTP com corpo JSON padronizado: 400 para dado inválido ou ativação sem confirmação, 401 para sessão ausente ou vencida, 403 para origem não autorizada ou conexão de outro login, 409 para conexão já em sincronização ou estado incompatível, 413 para requisição grande demais, 422 para período com volume acima do suportado, 429 para excesso de tentativas e 502 para falha do provedor, inclusive na revogação durante a exclusão de conta, caso em que nada é apagado.
@@ -666,7 +651,8 @@ Adaptador de banco & Baixa & Implementa só as operações de banco que a API us
 \toprule
 \cab{Ambiente} & \cab{Como roda} \\
 \midrule
-Servidor próprio & Aplicação em contêiner, acesso por HTTPS, verificação de saúde e reinício automático. Instância em modo demonstração em \url{https://demo.minhaquitanda.com.br}, no domínio próprio do produto. \\
+Piloto & Servidor próprio, acesso por HTTPS, verificação de saúde e reinício automático, em \url{https://minhaquitanda.com.br}. Contas reais; Sandbox com instituições fictícias e MeuPluggy restrito a e-mails autorizados. \\
+Demonstração & Mesmo servidor, serviço e banco de dados separados, em \url{https://demo.minhaquitanda.com.br}; só instituições fictícias. \\
 Migração em andamento & Nova infraestrutura com reforço da proteção dos dados armazenados (cifragem em repouso) e redundância de backups fora do servidor. \\
 Desenvolvimento & Ambiente local com banco emulado. \\
 Demonstração local & Mesmo modo demonstração, com banco separado e só instituições fictícias. \\
@@ -686,14 +672,14 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 69 testes: 68 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 96 testes: 95 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  width=0.6\linewidth, height=5.6cm, scale only axis,
-  xbar, bar width=8pt, xmin=0, xmax=17,
+  width=0.6\linewidth, height=7.2cm, scale only axis,
+  xbar, bar width=8pt, xmin=0, xmax=24,
   xlabel={\sffamily\small testes automatizados},
   ytick=data, yticklabels from table={dados/testes.dat}{area},
   y dir=reverse, nodes near coords,
@@ -720,15 +706,15 @@ A suíte automatizada tem 69 testes: 68 aprovados, nenhuma falha e 1 opcional, q
 \toprule
 \cab{ID} & \cab{Risco} & \cab{Exposição} & \cab{Mitigação} \\
 \midrule
-R01 & Acesso a bancos reais depende do contrato de produção com o agregador; hoje só instituições de teste estão habilitadas & Média & Demonstração em Sandbox; o servidor já está preparado para Open Finance regulado. \\
+R01 & Acesso a bancos reais depende do contrato de produção com o agregador; hoje só instituições de teste estão habilitadas & Média & Piloto com Sandbox e MeuPluggy; o servidor já está preparado para Open Finance regulado. \\
 R02 & Janela de 120 dias, até 12 contas por conexão e até 500 transações por sincronização & Média & Nada é aplicado acima do limite; histórico antigo pela importação de extrato. \\
-R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por OFX, CSV e PDF continua disponível; instância de demonstração ensaiada antes. \\
-R04 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, apenas modo demonstração. \\
+R03 & Indisponibilidade do provedor na apresentação & Baixa & Importação manual por OFX, CSV e PDF continua disponível; vídeo do tour como alternativa; roteiro ensaiado antes. \\
+R04 & Proteção de dados em repouso e redundância de backups antes de dados reais & Média & Cifragem em repouso e backups fora do servidor em implantação na migração de infraestrutura; até lá, piloto fechado, com MeuPluggy só para e-mails autorizados. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Desempenho e custo em carga real ainda serão medidos.
+\textbf{Restrições.} O MeuPluggy serve só para as contas da própria titular das credenciais do agregador, por isso fica restrito a uma lista de e-mails confirmados. Boletos DDA não chegam pelo Open Finance, e pagamentos agendados no Nubank não são compartilhados antes de acontecer. Desempenho e custo em carga real ainda serão medidos.
 
 % ===========================================================================
 \section{Roteiro de demonstração}
@@ -887,7 +873,7 @@ QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
 \label{sec:proximos}
 
 \begin{enumerate}[leftmargin=1.6em]
-  \item Iniciar o piloto fechado (Fase 0) e seguir os portões do plano de evolução (Seção~\ref{sec:evolucao}).
+  \item Conduzir o piloto fechado (Fase 0), já no ar em \url{https://minhaquitanda.com.br}, e seguir os portões do plano de evolução (Seção~\ref{sec:evolucao}).
   \item Concluir a migração de infraestrutura, com volume cifrado, chave em serviço de gerência de chaves e redundância de backups cifrados fora do servidor.
   \item Preparar a participação direta no Open Finance como instituição receptora, assumindo OAuth2 com PKCE no perfil FAPI, mTLS e certificados do diretório (Seção~\ref{sec:guia}).
   \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).

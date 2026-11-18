@@ -4,9 +4,10 @@ Organização financeira pessoal e do casal via Open Finance.
 
 - **Disciplina:** Tecnologia Bancária (ECP6NA), prof. Jefferson Fernando dos Santos Ferreira
 - **Entrega:** MVP final, AP1 do 2º bimestre
-- **Demonstração publicada:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
+- **Aplicação (piloto):** https://minhaquitanda.com.br (contas reais; Sandbox da Pluggy e MeuPluggy para e-mails autorizados)
+- **Demonstração:** https://demo.minhaquitanda.com.br (só instituições fictícias, sem dado real)
 - **Vídeo de demonstração:** [quitanda-tour.mp4](https://github.com/cawzkf/quitanda/releases/download/ap1/quitanda-tour.mp4) (tour pela aplicação com dados fictícios)
-- **Documento de Arquitetura de Software (DAS):** [docs/das/main.tex](docs/das/main.tex)
+- **Documento de Arquitetura de Software (DAS) v1.11:** [PDF](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.11.pdf) e fonte em [docs/das/main.tex](docs/das/main.tex)
 
 ## 1. Informações do projeto
 
@@ -35,7 +36,8 @@ O Quitanda reúne os dados bancários autorizados pelo titular via Open Finance 
 - Sincronização de conta corrente e cartão: fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes.
 - Visão geral com saldo, limite diário estimado, reservas de contas e de dívidas.
 - Contas a pagar preenchidas pela linha digitável ou pelo PDF do boleto (lidos no navegador), com baixa automática quando o débito aparece no banco.
-- Plano de quitação (maiores taxas ou menores dívidas), projeção de saldo de três ou seis meses e Desejos ("Cabe", "Cabe, mas aperta", "Não cabe ainda").
+- Plano de quitação (maiores taxas ou menores dívidas), projeção de saldo de três ou seis meses e Desejos ("Cabe", "Cabe, mas aperta", "Não cabe ainda"), com os juros embutidos no parcelado "sem juros" frente ao preço à vista.
+- **Conversar:** perguntas sobre saldo, limite diário, gastos, contas, projeção e quitação respondidas por regras, com os mesmos cálculos das telas, e ajuda de uso com busca BM25 tolerante a erro de digitação que aprende as palavras de cada pessoa. Sem modelo de linguagem e sem enviar dados a outro serviço ([detalhes](docs/chat.md)).
 - Importação de extratos OFX (qualquer banco), PDF do Nubank e CSV, com prévia e sem duplicar lançamentos.
 - Exclusão da conta e exportação em JSON pela própria interface.
 
@@ -62,8 +64,6 @@ O trabalho seguiu as quatro fases do guia inicial. O desenvolvimento foi increme
 | **2. Segurança** | Mapa LGPD, modelo de ameaças, comparação entre sessão opaca e JWT, OAuth2/PKCE no perímetro do agregador. | Sessão revogável, passkeys, checagem de origem, limites de tentativa, isolamento por dono e banca, trilha imutável. |
 | **3. Blockchain** | Avaliação de DREX, tokenização e DLT frente ao problema do MVP. | Decisão registrada de não usar DLT no MVP e ponto de extensão definido (seção 5). |
 | **4. Integração** | Contrato da API do provedor: paginação por cursor, conexão, validade e escopo do consentimento. | Sincronização tudo ou nada, expiração, revogação, webhook, agendamento e frontend. |
-
-O projeto substitui o MVP Prisma, entregue antes na disciplina (agregação de contas e ciclo de consentimento com instituição simulada). O Quitanda cobre esse escopo com instituições reais via agregador; o mapeamento item a item está no DAS, seção "Relação com o MVP Prisma".
 
 ## 4. Arquitetura e decisões de projeto
 
@@ -185,6 +185,7 @@ O frontend (React + Vite) consome a API própria em JSON, autenticada por cookie
 | POST | `/api/banking/webhook` | Aviso autenticado do provedor. |
 | POST | `/api/account/delete` | Exclui a conta, revogando as conexões antes. |
 | GET | `/api/export` | Exporta a banca em JSON. |
+| GET / POST / DELETE | `/api/messages` | Histórico, nova pergunta e nova conversa no Conversar. |
 
 Erros com código HTTP e corpo JSON padronizado (400, 401, 403, 409, 413, 422, 429, 502). Contrato completo no DAS.
 
@@ -194,10 +195,10 @@ Erros com código HTTP e corpo JSON padronizado (400, 401, 403, 409, 413, 422, 4
 
 | Risco | Mitigação |
 | --- | --- |
-| Bancos reais dependem do contrato de produção com o agregador | Demonstração em Sandbox; servidor preparado para Open Finance regulado. |
+| Bancos reais dependem do contrato de produção com o agregador | Piloto com Sandbox e MeuPluggy; servidor preparado para Open Finance regulado. |
 | Limites do provedor (120 dias, 500 transações por sincronização) | Nada é aplicado acima do limite; histórico antigo pela importação de extrato. |
 | Provedor indisponível na apresentação | Importação manual por CSV, OFX e PDF; demonstração ensaiada antes. |
-| Cifragem em repouso ainda não implantada | Só modo demonstração até a migração de infraestrutura com volume cifrado e chave externa. |
+| Cifragem em repouso ainda não implantada | Piloto fechado, com MeuPluggy só para e-mails autorizados, até a migração de infraestrutura com volume cifrado e chave externa. |
 
 ### Complexidade
 
@@ -248,7 +249,7 @@ npm run test:e2e
 npm run format:check
 ```
 
-Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
+São 96 testes de unidade (95 aprovados e 1 opcional, que depende de um extrato real) e 24 cenários de navegador. Os testes de navegador usam o Edge instalado e iniciam os servidores se necessário. O roteiro de demonstração (QA-01 a QA-14) está no DAS.
 
 ## Regras dos números
 
