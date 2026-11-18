@@ -67,18 +67,96 @@ function ConsentDetails({ connection }: { connection: BankConnection }) {
   )
 }
 
+function AccountList({ accounts }: { accounts: BankConnection['accounts'] }) {
+  return (
+    <ul className="bank-accounts">
+      {accounts.map((account) => (
+        <li key={account.id}>
+          <span>
+            {account.name}
+            <small>
+              {account.type === 'CREDIT' ? 'Cartão de crédito' : 'Conta bancária'}
+              {account.number_masked ? ` · ${account.number_masked}` : ''}
+            </small>
+          </span>
+          <small>{account.space_id ? 'Nossa banca' : 'Pessoal'}</small>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A revoked connection whose imported data was kept: visible, but never shown as connected. */
+function RetainedConnection({
+  connection,
+  onErase,
+}: {
+  connection: BankConnection
+  onErase: () => void
+}) {
+  return (
+    <article className="bank-connection">
+      <div className="bank-connection-heading">
+        <span className="bank-connection-logo">
+          <Building2 size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <strong>{connection.connector_name || 'Banco'}</strong>
+          <small>{bankLastSync(connection.last_synced_at)}</small>
+        </div>
+        <span className="settings-status bank-status-attention" role="status">
+          Conexão encerrada
+        </span>
+      </div>
+      <div className="bank-consent" data-state="expired">
+        <dl>
+          <div>
+            <dt>Autorizado em</dt>
+            <dd>
+              {shortDate(connection.consent_granted_at ?? connection.created_at) ?? 'Não informado'}
+            </dd>
+          </div>
+          <div>
+            <dt>Encerrada em</dt>
+            <dd>{shortDate(connection.disconnected_at) ?? 'Não informado'}</dd>
+          </div>
+        </dl>
+        {!!connection.products?.length && (
+          <ul className="bank-scope" aria-label="Dados que foram autorizados">
+            {connection.products.map((product) => (
+              <li key={product}>{productLabel(product)}</li>
+            ))}
+          </ul>
+        )}
+        <p className="bank-detail-copy">
+          O consentimento foi revogado. Estes dados não são mais atualizados, e você pode apagá-los
+          quando quiser.
+        </p>
+      </div>
+      <AccountList accounts={connection.accounts} />
+      <div className="bank-connection-actions">
+        <Button variant="ghost" onPress={onErase}>
+          Apagar estes dados
+        </Button>
+      </div>
+    </article>
+  )
+}
+
 export function BankConnections({ onImport }: { onImport: () => void }) {
   const { data, session, reload, notify } = useApp()
   const [params, setParams] = useSearchParams()
   const [status, setStatus] = useState<BankingStatus | null>(null)
   const [connections, setConnections] = useState<BankConnection[]>([])
+  const [retained, setRetained] = useState<BankConnection[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [connect, setConnect] = useState<string | true | null>(
     params.get('conectar') === '1' ? true : null,
   )
   const [remove, setRemove] = useState<BankConnection | null>(null)
-  const [purge, setPurge] = useState(false)
+  const [purge, setPurge] = useState(true)
+  const [erase, setErase] = useState<BankConnection | null>(null)
   const [auditOpen, setAuditOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const pollingSince = useRef(0)
@@ -86,11 +164,17 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
   const load = useCallback(async (signal?: AbortSignal) => {
     const [nextStatus, nextConnections] = await Promise.all([
       api<BankingStatus>('/banking/status', 'GET', undefined, signal),
-      api<{ connections: BankConnection[] }>('/banking/connections', 'GET', undefined, signal),
+      api<{ connections: BankConnection[]; retained?: BankConnection[] }>(
+        '/banking/connections',
+        'GET',
+        undefined,
+        signal,
+      ),
     ])
     if (!signal?.aborted && alive.current) {
       setStatus(nextStatus)
       setConnections(nextConnections.connections)
+      setRetained(nextConnections.retained ?? [])
     }
     return nextConnections.connections
   }, [])
@@ -253,8 +337,8 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
           <div>
             <strong>Confirme seu e-mail para conectar seu banco real</strong>
             <p>
-              Enviamos um link para {session.user.email}. Até confirmar, só aparecem instituições
-              de teste.
+              Enviamos um link para {session.user.email}. Até confirmar, só aparecem instituições de
+              teste.
             </p>
             <button
               className="settings-text-action"
@@ -274,8 +358,9 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
       )}
       {!loading && status?.configured && !connections.length && (
         <p className="settings-no-connection">
-          Nenhum banco conectado. Autorize seu banco para trazer saldos, dados dos cartões e
-          lançamentos de contas.
+          {retained.length
+            ? 'Nenhuma conexão ativa. Os dados abaixo vieram de uma conexão encerrada.'
+            : 'Nenhum banco conectado. Autorize seu banco para trazer saldos, dados dos cartões e lançamentos de contas.'}
         </p>
       )}
       {connections.map((connection) => (
@@ -296,22 +381,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
             </span>
           </div>
           <ConsentDetails connection={connection} />
-          {!!connection.accounts.length && (
-            <ul className="bank-accounts">
-              {connection.accounts.map((account) => (
-                <li key={account.id}>
-                  <span>
-                    {account.name}
-                    <small>
-                      {account.type === 'CREDIT' ? 'Cartão de crédito' : 'Conta bancária'}
-                      {account.number_masked ? ` · ${account.number_masked}` : ''}
-                    </small>
-                  </span>
-                  <small>{account.space_id ? 'Nossa banca' : 'Pessoal'}</small>
-                </li>
-              ))}
-            </ul>
-          )}
+          {!!connection.accounts.length && <AccountList accounts={connection.accounts} />}
           {bankNeedsAuthorization(connection.status) && (
             <p className="bank-detail-copy">
               Confira a autorização no app do banco ou reconecte para continuar.
@@ -341,7 +411,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
               variant="ghost"
               isDisabled={!!busy}
               onPress={() => {
-                setPurge(false)
+                setPurge(true)
                 setRemove(connection)
               }}
             >
@@ -349,6 +419,13 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
             </Button>
           </div>
         </article>
+      ))}
+      {retained.map((connection) => (
+        <RetainedConnection
+          key={connection.id}
+          connection={connection}
+          onErase={() => setErase(connection)}
+        />
       ))}
       {manualCards.map((card) => (
         <div className="settings-row" key={card.id}>
@@ -416,6 +493,52 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
             </div>
           </Modal>
         ))}
+      {erase && (
+        <Modal
+          title={`Apagar dados de ${erase.connector_name}?`}
+          onClose={() => {
+            if (!busy) setErase(null)
+          }}
+        >
+          <div className="bank-connect-intro">
+            <p>
+              Contas, cartão e lançamentos importados por esta conexão serão apagados. Registros
+              manuais e contas a pagar continuam. Não dá para desfazer.
+            </p>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            <div className="form-actions">
+              <Button isDisabled={!!busy} onPress={() => setErase(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                isDisabled={!!busy}
+                onPress={async () => {
+                  setBusy(erase.id)
+                  setError('')
+                  try {
+                    await api(`/banking/connections/${erase.id}/purge`, 'POST', {})
+                    await load()
+                    await reload()
+                    setErase(null)
+                    notify('Dados da conexão apagados.')
+                  } catch (error) {
+                    setError((error as Error).message)
+                  } finally {
+                    setBusy(null)
+                  }
+                }}
+              >
+                {busy ? 'Apagando…' : 'Apagar dados'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {remove && (
         <Modal
           title={`Desconectar ${remove.connector_name}?`}
@@ -431,21 +554,21 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
             <label className="bank-purge-option">
               <input
                 type="checkbox"
-                checked={purge}
-                onChange={(event) => setPurge(event.target.checked)}
+                checked={!purge}
+                onChange={(event) => setPurge(!event.target.checked)}
               />
               <span>
-                <strong>Apagar também os dados que vieram desta conexão</strong>
+                <strong>Manter os dados importados</strong>
                 <small>
-                  Remove contas, cartão e lançamentos importados do banco. Registros manuais e
-                  contas a pagar continuam. Não dá para desfazer.
+                  Autorizo a Quitanda a guardar contas, cartão e lançamentos desta conexão, sem
+                  atualização, até eu pedir para apagar.
                 </small>
               </span>
             </label>
-            {!purge && (
+            {purge && (
               <p className="bank-detail-copy">
-                Sem apagar, os lançamentos ficam no histórico e o último saldo importado deixa de
-                atualizar.
+                Contas, cartão e lançamentos importados serão apagados. Registros manuais e contas a
+                pagar continuam. Não dá para desfazer.
               </p>
             )}
             <p className="bank-detail-copy">
@@ -468,7 +591,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
                   setError('')
                   try {
                     await api(
-                      `/banking/connections/${remove.id}${purge ? '?purge=1' : ''}`,
+                      `/banking/connections/${remove.id}${purge ? '' : '?keep=1'}`,
                       'DELETE',
                     )
                     await load()
@@ -477,7 +600,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
                     notify(
                       purge
                         ? 'Banco desconectado e dados da conexão apagados.'
-                        : 'Banco desconectado. Histórico preservado.',
+                        : 'Banco desconectado. Dados mantidos por sua escolha.',
                     )
                   } catch (error) {
                     setError((error as Error).message)
@@ -486,7 +609,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
                   }
                 }}
               >
-                {busy ? 'Desconectando…' : purge ? 'Desconectar e apagar' : 'Desconectar banco'}
+                {busy ? 'Desconectando…' : purge ? 'Desconectar e apagar' : 'Desconectar e manter'}
               </Button>
             </div>
           </div>

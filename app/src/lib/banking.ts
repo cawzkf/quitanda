@@ -12,6 +12,7 @@ export type BankConnection = {
   created_at?: string
   consent_granted_at?: string | null
   consent_expires_at?: string | null
+  disconnected_at?: string | null
   products?: string[]
   accounts: {
     id: string

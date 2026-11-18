@@ -157,7 +157,8 @@ function Privacy() {
           <li>
             Quando o consentimento do Open Finance vence, os dados trazidos daquela conexão são
             apagados automaticamente. Você pode desligar essa opção em Ajustes. Ao desconectar um
-            banco, você escolhe se os dados trazidos dele também são apagados.
+            banco, os dados trazidos dele são apagados, a menos que você escolha mantê-los. Dados
+            mantidos podem ser apagados em Ajustes.
           </li>
           <li>
             Ao excluir a conta, apagamos os seus dados do banco de dados. Cópias de segurança são

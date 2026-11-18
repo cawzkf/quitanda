@@ -73,7 +73,7 @@ test('bancos: participante da Nossa banca não ganha acesso a conexões pessoais
       for (const scope of ['minha', 'nossa']) {
         const response = await context.get(`/api/banking/connections?scope=${scope}`)
         expect(response.status(), await response.text()).toBe(200)
-        expect(await response.json()).toEqual({ connections: [] })
+        expect(await response.json()).toEqual({ connections: [], retained: [] })
       }
       await checkMissingOwnership(context)
     }
@@ -95,7 +95,10 @@ test('bancos: ausência de credenciais informa indisponibilidade sem simular con
     const connect = await owner.post('/api/banking/connect-token', { data: {} })
     expect(connect.status(), await connect.text()).toBe(503)
     expect(await connect.json()).not.toHaveProperty('accessToken')
-    expect(await (await owner.get('/api/banking/connections')).json()).toEqual({ connections: [] })
+    expect(await (await owner.get('/api/banking/connections')).json()).toEqual({
+      connections: [],
+      retained: [],
+    })
   } finally {
     await owner.dispose()
   }

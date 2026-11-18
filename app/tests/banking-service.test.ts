@@ -24,7 +24,7 @@ const { categoryFor, checkItem, ownedConnection, syncConnection } =
   await import('../worker/banking/service.ts')
 const { D1FinanceRepository } = await import('../worker/repositories/D1FinanceRepository.ts')
 const { todayInManaus } = await import('../shared/finance.ts')
-const { bankingWebhook } = await import('../worker/routes/banking.ts')
+const { bankingRoutes, bankingWebhook } = await import('../worker/routes/banking.ts')
 
 test('conexão: Sandbox aceita fluxos fictícios e produção continua exigindo Open Finance regulado', () => {
   const item = {
@@ -1163,4 +1163,123 @@ test('desempenho: lançamentos da Minha banca usam o índice do dono', (t) => {
 
   // Assert
   assert.match(plan[0].detail, /entries_owner_scope/)
+})
+
+function retentionFixture() {
+  const { sqlite, db } = database()
+  const env = {
+    DB: db,
+    PLUGGY_CLIENT_ID: crypto.randomUUID(),
+    PLUGGY_CLIENT_SECRET: 'test-secret',
+    PLUGGY_SANDBOX: 'true',
+  } as Env
+  const request = (path: string, method: string) => {
+    const url = new URL(`https://quitanda.test${path}`)
+    return bankingRoutes({
+      db,
+      env,
+      path: url.pathname,
+      method,
+      url,
+      request: new Request(url, { method }),
+      user: { id: 'alice', email: 'alice@test.invalid', email_verified: true },
+    } as never)
+  }
+  const add = (id: string, disconnected: string | null) => {
+    sqlite
+      .prepare(
+        "INSERT INTO bank_connections(id,owner_id,item_id,connector_name,status,disconnected_at,products) VALUES (?,'alice',?,'Banco','UPDATED',?,'[\"ACCOUNTS\"]')",
+      )
+      .run(id, `item-${id}`, disconnected)
+    sqlite
+      .prepare(
+        "INSERT INTO bank_accounts(id,connection_id,owner_id,provider_account_id,name,type,currency,balance,number_masked,last_synced_at) VALUES (?,?,'alice',?,'Conta','BANK','BRL',1000,'•••• 0001','2026-11-10T21:04:00Z')",
+      )
+      .run(`a-${id}`, id, `p-${id}`)
+    sqlite
+      .prepare(
+        "INSERT INTO entries(id,owner_id,kind,description,category,amount,date,bank_account_id,bank_transaction_id) VALUES (?,'alice','expense','Compra','Outros',100,'2026-11-10',?,?)",
+      )
+      .run(`e-${id}`, `a-${id}`, `t-${id}`)
+  }
+  const count = (table: string) =>
+    (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+  return { sqlite, request, add, count }
+}
+
+function stubProvider(t: { after: (fn: () => void) => void }) {
+  const original = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL) =>
+    new URL(String(input)).pathname === '/auth'
+      ? Response.json({ apiKey: 'test-key' })
+      : Response.json({})) as typeof fetch
+  t.after(() => {
+    globalThis.fetch = original
+  })
+}
+
+test('revogação: desconectar apaga os dados por padrão', async (t) => {
+  // Arrange
+  const { sqlite, request, add, count } = retentionFixture()
+  t.after(() => sqlite.close())
+  stubProvider(t)
+  add('live', null)
+
+  // Act
+  const response = await request('/api/banking/connections/live', 'DELETE')
+
+  // Assert
+  assert.equal(response!.status, 200)
+  assert.equal(count('bank_accounts'), 0)
+  assert.equal(count('entries'), 0)
+})
+
+test('revogação: manter exige escolha e os dados aparecem como conexão encerrada', async (t) => {
+  // Arrange
+  const { sqlite, request, add, count } = retentionFixture()
+  t.after(() => sqlite.close())
+  stubProvider(t)
+  add('live', null)
+
+  // Act
+  await request('/api/banking/connections/live?keep=1', 'DELETE')
+  const listed = (await (await request('/api/banking/connections', 'GET'))!.json()) as {
+    connections: unknown[]
+    retained: { id: string; accounts: unknown[] }[]
+  }
+  const trail = sqlite.prepare("SELECT detail FROM audit_events WHERE action='revoke'").get() as {
+    detail: string
+  }
+
+  // Assert
+  assert.equal(count('entries'), 1)
+  assert.deepEqual(listed.connections, [])
+  assert.deepEqual(
+    listed.retained.map((row) => [row.id, row.accounts.length]),
+    [['live', 1]],
+  )
+  assert.match(trail.detail, /escolheu manter/)
+})
+
+test('revogação: dados mantidos podem ser apagados depois e conexão ativa não usa essa rota', async (t) => {
+  // Arrange
+  const { sqlite, request, add, count } = retentionFixture()
+  t.after(() => sqlite.close())
+  add('closed', '2026-11-10T21:42:00Z')
+  add('active', null)
+
+  // Act
+  const refused = await request('/api/banking/connections/active/purge', 'POST').catch(
+    (error: { status: number }) => error,
+  )
+  const erased = await request('/api/banking/connections/closed/purge', 'POST')
+  const listed = (await (await request('/api/banking/connections', 'GET'))!.json()) as {
+    retained: unknown[]
+  }
+
+  // Assert
+  assert.equal((refused as { status: number }).status, 404)
+  assert.equal(erased!.status, 200)
+  assert.equal(count('bank_accounts'), 1)
+  assert.deepEqual(listed.retained, [])
 })

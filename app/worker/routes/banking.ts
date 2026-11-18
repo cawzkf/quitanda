@@ -41,10 +41,30 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
           .bind(user.id)
           .all<{ connection_id: string }>()
       ).results
+      const retained = (
+        await db
+          .prepare(
+            'SELECT c.id,c.connector_name,c.status,c.last_synced_at,c.created_at,c.consent_granted_at,c.consent_expires_at,c.products,c.disconnected_at FROM bank_connections c WHERE c.owner_id=? AND c.disconnected_at IS NOT NULL AND EXISTS(SELECT 1 FROM bank_accounts a WHERE a.connection_id=c.id AND a.active=1) ORDER BY c.disconnected_at DESC',
+          )
+          .bind(user.id)
+          .all<{ id: string; products: string }>()
+      ).results.map((row) => ({ ...row, products: JSON.parse(row.products) as string[] }))
+      const retainedAccounts = (
+        await db
+          .prepare(
+            'SELECT a.id,a.connection_id,a.name,a.type,a.currency,a.balance,a.number_masked,NULL AS space_id FROM bank_accounts a JOIN bank_connections c ON c.id=a.connection_id WHERE a.owner_id=? AND c.disconnected_at IS NOT NULL AND a.active=1',
+          )
+          .bind(user.id)
+          .all<{ connection_id: string }>()
+      ).results
       return json({
         connections: connections.map((row) => ({
           ...row,
           accounts: accounts.filter((account) => account.connection_id === row.id),
+        })),
+        retained: retained.map((row) => ({
+          ...row,
+          accounts: retainedAccounts.filter((account) => account.connection_id === row.id),
         })),
       })
     }
@@ -191,6 +211,27 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
         })
       return json({ id: connection.id, ...(await syncConnection(env, connection)) }, 201)
     }
+    const retainedMatch = path.match(/^\/api\/banking\/connections\/([^/]+)\/purge$/)
+    if (retainedMatch && method === 'POST') {
+      await rateLimit(db, `bank-purge:${user.id}`, 10, 60)
+      const connection = await db
+        .prepare(
+          'SELECT id,connector_name FROM bank_connections WHERE id=? AND owner_id=? AND disconnected_at IS NOT NULL',
+        )
+        .bind(retainedMatch[1], user.id)
+        .first<{ id: string; connector_name: string }>()
+      if (!connection) throw new HttpError(404, 'Conexão encerrada não encontrada.')
+      const purged = await purgeConnectionData(db, connection.id, user.id)
+      await audit(db, {
+        ownerId: user.id,
+        connectionId: connection.id,
+        institution: connection.connector_name,
+        action: 'purge',
+        result: 'ok',
+        detail: `${purged.accounts} conta(s) e ${purged.entries} lançamento(s) apagados a pedido do titular.`,
+      })
+      return json({ ok: true, purged })
+    }
     const match = path.match(/^\/api\/banking\/connections\/([^/]+)(\/sync)?$/)
     if (match) {
       const connection = await ownedConnection(db, match[1], user.id).catch(async (error) => {
@@ -229,6 +270,7 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
             )
             .bind(new Date().toISOString(), connection.id, lock)
             .run()
+          const keep = url.searchParams.get('keep') === '1'
           const event = {
             ownerId: user.id,
             connectionId: connection.id,
@@ -238,9 +280,11 @@ export async function bankingRoutes(context: AuthorizedContext): Promise<Respons
             ...event,
             action: 'revoke',
             result: 'ok',
-            detail: 'Consentimento revogado no provedor.',
+            detail: keep
+              ? 'Consentimento revogado no provedor. O titular escolheu manter os dados importados.'
+              : 'Consentimento revogado no provedor.',
           })
-          if (url.searchParams.get('purge') === '1') {
+          if (!keep) {
             const purged = await purgeConnectionData(db, connection.id, user.id)
             await audit(db, {
               ...event,
