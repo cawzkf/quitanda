@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.14}
+\versao{Versão 1.15}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -335,7 +335,7 @@ RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o c
 RF07 & Todo acesso a dado bancário deve gerar registro em trilha de auditoria com instituição, escopo, resultado e data, consultável na tela Histórico de acessos. \\
 RF08 & O sistema deve sincronizar conta corrente e cartão de crédito sob demanda, periodicamente e por aviso do provedor (webhook). Ao reconectar uma instituição, deve continuar as mesmas contas, sem duplicar saldo, cartão ou lançamentos. \\
 RF09 & O sistema deve exibir fatura aberta, faturas futuras pelas parcelas restantes e compras pendentes do cartão. \\
-RF10 & O sistema deve calcular saldo, limite diário e reservas sem contar duas vezes parcelas, pagamentos de fatura e aplicações em investimento. \\
+RF10 & O sistema deve calcular saldo, limite diário e reservas sem contar duas vezes parcelas, pagamentos de fatura e aplicações em investimento. Dinheiro recebido na conta, inclusive por Pix, é receita; estorno no cartão abate o gasto na categoria da compra; crédito de parcelamento não é receita nem estorno. \\
 RF11 & Uma conta a pagar, pessoal ou da Nossa banca, deve ser marcada como paga quando um débito de mesmo valor aparecer no banco de quem sincroniza até 15 dias do vencimento; as pessoais têm prioridade. \\
 RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e preencher valor e vencimento. \\
 RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos), permitindo seguir as faturas já comprometidas ou antecipar com a reserva mensal. \\
@@ -693,7 +693,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 109 testes: 108 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 112 testes: 111 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
