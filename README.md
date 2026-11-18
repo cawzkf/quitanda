@@ -8,7 +8,7 @@
 
 Organização financeira pessoal e do casal com Open Finance, consentimento do titular e cálculos sem dupla contagem.
 
-[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [Documento de Arquitetura (PDF)](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.15.pdf)
+[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [DAS do Projeto (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf)
 
 ![Open Finance](https://img.shields.io/badge/Open%20Finance-Pluggy-2E7D4F)
 ![LGPD](https://img.shields.io/badge/LGPD-por%20design-1F5736)
@@ -159,7 +159,7 @@ flowchart TB
 | Arquivos lidos no navegador | Upload ao servidor | Menos dado sensível no servidor e nenhum arquivo armazenado. |
 | Servidor próprio | Só plataforma gerenciada | Dados e operação sob controle próprio, com Cloudflare mantida como alternativa. |
 
-Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.15.pdf).
+Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf).
 
 ## 5. Lógica de negócio e contratos inteligentes
 
@@ -385,7 +385,7 @@ npm run format:check
 
 | Documento | Conteúdo |
 | --- | --- |
-| [DAS v1.15 (PDF)](docs/das/Quitanda%20-%20Documento%20de%20Arquitetura%20de%20Software%20v1.15.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
+| [DAS do Projeto v1.16 (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.16.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
 | [Fonte do DAS](docs/das/main.tex) | LaTeX do documento. |
 | [Arquitetura e decisões](docs/architecture.md) | Visão técnica do código. |
 | [Open Finance](docs/open-finance.md) | Configuração, segurança e limites da integração. |

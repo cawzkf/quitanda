@@ -2,10 +2,10 @@
 \documentclass{quitanda-template}
 
 \area{TECNOLOGIA\\BANCÁRIA}
-\tipodocumento{Documento de Arquitetura de Software}
+\tipodocumento{Documento de Arquitetura de Software: Projeto}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.15}
+\versao{Versão 1.16}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -171,55 +171,7 @@ Isolamento & Interface na camada de aplicação e adaptador da rede na infraestr
 \end{table}
 
 % ===========================================================================
-\section{Modelo de negócio}
-\label{sec:negocio}
-
-O Quitanda adota o modelo de versão gratuita com assinatura. Todo o uso manual é gratuito; a assinatura habilita a conexão bancária via Open Finance, que é a parte com custo variável por pessoa.
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}R{3.4cm}Y@{}}
-\toprule
-\cab{Plano} & \cab{O que inclui} \\
-\midrule
-Gratuito & Uso manual completo: lançamentos, importação de extrato OFX, CSV e PDF, contas a pagar com leitura de boleto, cartões, plano de quitação, projeção, Desejos e Nossa banca. Sem conexão bancária via Open Finance. \\
-Assinatura mensal & Tudo do plano gratuito, mais a conexão bancária via Open Finance: sincronização de conta e cartão, faturas e parcelas, baixa automática de contas, painel de consentimentos e histórico de acessos. \\
-Assinatura anual & Mesmo acesso da mensal, com desconto em relação a doze mensalidades. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\textbf{Nossa banca.} Entra no mesmo plano, sem plano nem cobrança à parte, tanto na versão gratuita quanto na assinatura. A conexão bancária é pessoal e habilitada pela assinatura de quem conecta.
-
-\textbf{Preço.} Os valores ainda serão definidos. Os fatores de custo que orientam o preço são o custo por conexão no agregador Open Finance em produção, a infraestrutura e o suporte.
-
-\textbf{Arquitetura da cobrança.} A cobrança ainda não está implementada e entra no roteiro (Seção~\ref{sec:proximos}). A cobrança recorrente será delegada a um gateway de pagamento externo. O Quitanda guardará apenas a situação da assinatura e o plano, nunca dados de cartão de pagamento, o que reduz o escopo de segurança e de LGPD da aplicação. A conexão bancária passa a ser liberada conforme o plano (RF15).
-
-% ===========================================================================
-\section{Posicionamento}
-
-Já existem soluções maduras de controle financeiro no Brasil com conexão por Open Finance. Mobills e Organizze automatizam lançamentos por Open Finance. O Minhas Economias tem versão gratuita manual e Open Finance no plano pago, modelo semelhante ao do Quitanda. O iDinheiro permite conectar até três contas bancárias, e o Spendee oferece carteiras compartilhadas para casal ou família. No exterior, YNAB e Monarch atuam em orçamento, e o Honeydue é voltado a casais. Soluções como GuiaBolso e Olivia foram adquiridas e deixaram de operar como produtos independentes, o que indica dificuldade de monetização no segmento.
-
-A comparação se baseia no que esses produtos e as páginas consultadas divulgam publicamente, sem avaliação de uso interno de cada um.
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}R{4.4cm}Y@{}}
-\toprule
-\cab{Diferencial} & \cab{Como o Quitanda atende} \\
-\midrule
-Casal com separação real & Minha banca privada e Nossa banca compartilhada, sem conta conjunta; conexões bancárias continuam pessoais. \\
-Foco em sair da dívida & Plano de quitação por maiores taxas ou menores dívidas, reserva mensal para dívidas e projeção de saldo. \\
-Cartão sem contagem dupla & Fatura aberta, faturas futuras pelas parcelas restantes e parcelas a partir da segunda fora do orçamento do mês. \\
-Desejos & Mostra se uma compra cabe no limite do cartão e na projeção dos próximos meses. \\
-Transparência do consentimento & Confirmação na Quitanda antes de ativar, painel com validade e escopo, e trilha de auditoria imutável. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-A diferença em relação aos concorrentes é de estágio: eles já operam em produção, com base de usuários e suporte consolidados, e oferecem aplicativos nativos para celular. O Quitanda é uma aplicação web, ainda em demonstração, aguardando o contrato de produção com o agregador; o caminho previsto para o celular é a instalação como aplicativo web progressivo e, depois, a publicação nas lojas (Seção~\ref{sec:proximos}).
-
-\subsection{Instituições alcançáveis}
+\section{Instituições alcançáveis}
 
 O catálogo do agregador lista 126 instituições com Open Finance para pessoa física. A disponibilidade efetiva depende do contrato de produção e da habilitação no agregador; hoje, na demonstração, só bancos de teste estão habilitados. A tabela mostra as principais instituições e os produtos de dados que a documentação de cobertura do agregador indica para cada uma.
 
@@ -254,35 +206,6 @@ Banco BRB & sim & sim & sim & sim \\
 \end{table}
 
 Além dessas, o catálogo inclui instituições de menor porte, cartões de varejo e contas digitais; a lista completa e atualizada está na fonte.
-
-% ===========================================================================
-\section{Plano de evolução e métricas}
-\label{sec:evolucao}
-
-O lançamento acontece em fases com portões: só se avança quando as métricas da fase atual atingem as metas, definidas e calibradas a partir do piloto.
-
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Fase 0, piloto fechado.} Grupo pequeno de casais, por convite, apenas na versão gratuita. O objetivo é encontrar falhas de uso e entender a rotina de quem organiza as finanças a dois. Portão: uso semanal mantido até o fim do período.
-  \item \textbf{Fase 1, beta aberto gratuito.} Entrada por convite e indicação. Métricas: ativação (primeiro lançamento ou importação nos primeiros dias), retenção na quarta semana e intenção de pagar pela conexão bancária, medida por pesquisa no aplicativo. Portão: metas atingidas e base mínima de casais ativos.
-  \item \textbf{Fase 2, lançamento do plano pago.} Pré-requisitos: contrato de produção com o agregador, gateway de pagamento, termos de uso e política de privacidade, e migração de infraestrutura. A conexão bancária terá teste gratuito de 14 dias, prazo que cobre parte relevante do ciclo de fatura do cartão para a pessoa perceber o valor sem adiar demais a decisão. A medição usa janela de 60 a 90 dias, com conversão do teste para o plano pago, cancelamento mensal e custo de aquisição por canal. O ponto de equilíbrio é o número de assinantes cuja receita, líquida das taxas de pagamento, cobre o custo fixo mensal do agregador e da infraestrutura; ele será fechado depois da proposta comercial do agregador.
-  \item \textbf{Fase 3, crescimento.} Portão de entrada: ponto de equilíbrio atingido e cancelamento estável. Inclui o aplicativo instalável (PWA), depois as lojas, e a ampliação da divulgação.
-\end{itemize}
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}R{2.6cm}R{3.2cm}YY@{}}
-\toprule
-\cab{Fase} & \cab{Público} & \cab{O que é medido} & \cab{Portão para avançar} \\
-\midrule
-0. Piloto fechado & Grupo pequeno de casais, por convite; versão gratuita & Falhas de uso e rotina de uso & Uso semanal mantido até o fim do período \\
-1. Beta aberto gratuito & Convite e indicação & Ativação, retenção na quarta semana e intenção de pagar & Metas atingidas e base mínima de casais ativos \\
-2. Plano pago & Público geral, com teste gratuito de 14 dias da conexão bancária & Conversão do teste, cancelamento mensal e custo de aquisição por canal, em janela de 60 a 90 dias & Ponto de equilíbrio atingido e cancelamento estável \\
-3. Crescimento & Público geral, com aplicativo instalável e depois lojas & Crescimento da base, retenção e cancelamento & Revisão contínua das metas \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-As metas numéricas de cada fase são mantidas em documento interno e revisadas a cada fase.
 
 % ===========================================================================
 \section{Pesquisa técnica}
@@ -340,7 +263,6 @@ RF11 & Uma conta a pagar, pessoal ou da Nossa banca, deve ser marcada como paga 
 RF12 & O sistema deve ler boleto por linha digitável ou PDF, no navegador, e preencher valor e vencimento. \\
 RF13 & O sistema deve simular plano de quitação, projeção de saldo e compras planejadas (Desejos), permitindo seguir as faturas já comprometidas ou antecipar com a reserva mensal. \\
 RF14 & A pessoa deve poder excluir a própria conta pela interface, com senha e confirmação digitada; as conexões bancárias são revogadas antes, e nada é apagado se a revogação falhar. \\
-RF15 & (Previsto) O sistema deve liberar a conexão bancária conforme o plano de assinatura, com cobrança recorrente feita por gateway de pagamento externo e sem armazenar dados de cartão de pagamento. \\
 RF16 & A pessoa deve confirmar o e-mail por link enviado na criação da conta, válido por 48 horas e reenviável em Ajustes; recursos sensíveis exigem e-mail confirmado. ``Esqueci minha senha'' deve enviar link de uso único válido por 30 minutos, com a mesma resposta exista ou não a conta, e a redefinição deve encerrar todas as sessões abertas. \\
 RF17 & O Conversar deve responder perguntas sobre saldo, limite diário, orçamento, gastos, receitas, contas, projeção e quitação da banca autorizada, com os mesmos cálculos das telas e sem alterar dados; perguntas de uso devem ser atendidas por busca nos tópicos de ajuda, tolerante a erro de digitação, que aprende as palavras de cada pessoa. \\
 \bottomrule
@@ -389,7 +311,6 @@ RF11 & Figura~\ref{fig:sincronizacao} & Serviço bancário (baixa automática de
 RF12, RNF05 & Figura~\ref{fig:componentes} & Leitores no navegador, regras de boleto \\
 RF13 & Figura~\ref{fig:desejo} (atividade) & Telas de Plano, Projeção e Desejos \\
 RF14 & Seção~\ref{sec:lgpd} (LGPD) & Exclusão de conta \\
-RF15 & Seção~\ref{sec:negocio} (modelo de negócio) & Gateway de pagamento externo e controle de acesso por plano (previstos) \\
 RF16 & Seção~\ref{sec:lgpd} (segurança) & Rotas de autenticação, envio de e-mail transacional, tela de entrada e Ajustes \\
 RF17 & Seção~\ref{sec:api} (API) & Motor de regras do Conversar, busca de ajuda e rotas de mensagens \\
 RNF01, RNF07, RNF08 & Figura~\ref{fig:implantacao} (implantação) & Aplicação em contêiner no servidor próprio \\
@@ -625,7 +546,6 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Cifragem em repouso no volume, com chave externa & \small Cifrar campos com chave no mesmo servidor & \small Com a chave no mesmo servidor, quem acessa o servidor acessa a chave; cifrar campos ainda impediria buscas e deduplicação. A proteção efetiva vem com o volume cifrado e a chave em serviço próprio, previstos na migração e na participação direta. \\
 \small Sem DLT nem contratos inteligentes no MVP & \small Registrar consentimento ou lançamentos numa blockchain & \small Não há transferência de valor nem ativo a tokenizar; a confiança vem do Open Finance regulado; dado pessoal em cadeia imutável conflita com a eliminação da LGPD. A âncora do hash da trilha de auditoria fica como extensão (Seção~\ref{sec:dlt}). \\
 \small Duas formas de pagar, com faturas como padrão & \small Só dividir a dívida pela reserva mensal & \small O saldo do cartão já inclui as parcelas futuras, mas o dinheiro sai conforme o calendário das faturas; antecipar é uma decisão da pessoa e depende do banco. \\
-\small Cobrança por gateway externo (prevista) & \small Processar pagamentos na própria aplicação & \small O Quitanda guarda só a situação da assinatura e o plano; dados de cartão de pagamento ficam com o gateway, o que reduz o escopo de segurança e de LGPD. \\
 \end{longtable}
 
 % ===========================================================================
@@ -894,13 +814,9 @@ QA-14 & Recuperar o acesso & $\square$ & $\square$ \\
 \label{sec:proximos}
 
 \begin{enumerate}[leftmargin=1.6em]
-  \item Conduzir o piloto (Fase 0), já no ar em \url{https://minhaquitanda.com.br}, e seguir os portões do plano de evolução (Seção~\ref{sec:evolucao}).
   \item Concluir a migração de infraestrutura, com volume cifrado, chave em serviço de gerência de chaves e redundância de backups cifrados fora do servidor.
   \item Preparar a participação direta no Open Finance como instituição receptora, assumindo OAuth2 com PKCE no perfil FAPI, mTLS e certificados do diretório (Seção~\ref{sec:guia}).
-  \item Implantar a assinatura mensal e anual com gateway de pagamento externo e o controle de acesso da conexão bancária por plano (RF15).
   \item Medir desempenho e uso de recursos com carga representativa.
-  \item Levar a experiência ao celular em duas etapas: primeiro, tornar o Quitanda instalável como aplicativo web progressivo (PWA), com ícone na tela inicial do celular e do computador e abertura em tela cheia, reaproveitando o mesmo código e sem depender das lojas; depois da validação com usuários, publicar nas lojas de aplicativos (Android e iOS) empacotando o mesmo código, considerando as exigências de revisão das lojas para aplicativos financeiros.
-  \item Formalizar a proteção jurídica do produto: registrar o programa de computador no INPI (Lei n\textsuperscript{o} 9.609/1998), como prova de autoria e anterioridade do Quitanda; publicar termos de uso, com vedação de engenharia reversa, e política de privacidade conforme a LGPD, informando o compartilhamento de dados com o agregador Open Finance (Pluggy) e com o gateway de pagamento, as finalidades do tratamento e os direitos do titular.
   \item Validar de ponta a ponta, com o roteiro da Seção~\ref{sec:qa} e os cenários de navegador, antes de abrir para uso com dados reais.
 \end{enumerate}
 
