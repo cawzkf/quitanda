@@ -22,7 +22,8 @@ import {
   itemProducts,
   type AuditAction,
 } from './audit.ts'
-import { creditPixSql, laterInstallment } from '../../shared/finance.ts'
+import { creditPixSql } from './creditPix.ts'
+import { laterInstallment } from '../../shared/finance.ts'
 import { todayInManaus } from '../../shared/finance.ts'
 
 export type Connection = {
