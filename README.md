@@ -8,13 +8,13 @@
 
 Organização financeira pessoal e do casal com Open Finance, consentimento do titular e cálculos sem dupla contagem.
 
-[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [DAS do Projeto (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.18.pdf)
+[Aplicação](https://minhaquitanda.com.br) · [Demonstração](https://demo.minhaquitanda.com.br) · [DAS do Projeto (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.19.pdf)
 
 ![Open Finance](https://img.shields.io/badge/Open%20Finance-Pluggy-2E7D4F)
 ![LGPD](https://img.shields.io/badge/LGPD-por%20design-1F5736)
 ![React](https://img.shields.io/badge/React-19-D9661F)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-D9661F)
-![Testes](https://img.shields.io/badge/testes-115%20aprovados-2E7D4F)
+![Testes](https://img.shields.io/badge/testes-116%20aprovados-2E7D4F)
 
 </div>
 
@@ -75,7 +75,7 @@ O Quitanda reúne os dados autorizados pelo titular via Open Finance e os regist
 | Conceito | Como aparece no Quitanda |
 | --- | --- |
 | **Open Finance** | Pilar desenvolvido, em modo de leitura: contas, saldos, transações, faturas e parcelas do cartão, via agregador Pluggy. |
-| **Consentimento do titular** | Autorização no ambiente do banco, confirmação explícita no Quitanda, painel com validade e escopo, revogação e expiração com descarte. |
+| **Consentimento do titular** | Autorização no ambiente do banco, confirmação explícita no Quitanda, painel com validade e escopo ("Sem prazo" quando o provedor não informa validade, como no Sandbox), revogação e expiração com descarte. |
 | **LGPD** | Minimização, segregação por titular, direitos do art. 18 e trilha de auditoria imutável. |
 | **APIs RESTful** | API própria em JSON consumida pelo frontend e cliente da API REST da Pluggy no servidor. |
 | **Sandbox Regulatório** | Sandbox do agregador para desenvolver e demonstrar; o Sandbox do Banco Central é o caminho para operar como participante. |
@@ -160,7 +160,7 @@ flowchart TB
 | Arquivos lidos no navegador | Upload ao servidor | Menos dado sensível no servidor e nenhum arquivo armazenado. |
 | Servidor próprio | Só plataforma gerenciada | Dados e operação sob controle próprio, com Cloudflare mantida como alternativa. |
 
-Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.18.pdf).
+Os diagramas UML de componentes, implantação, sequência, estados e entidades estão no [DAS](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.19.pdf).
 
 ## 5. Lógica de negócio e contratos inteligentes
 
@@ -173,7 +173,7 @@ Os diagramas UML de componentes, implantação, sequência, estados e entidades 
 | **Receita** | Dinheiro recebido na conta, inclusive por Pix e transferência. Resgates e movimentações internas não contam. A receita mensal prevista só alimenta projeções. |
 | **Compras no cartão** | Entram no orçamento na compra e só saem do saldo quando a fatura é paga. |
 | **Parcelas** | A parcela 1 entra no orçamento do mês; da 2 em diante já faz parte da dívida do cartão. |
-| **Estornos** | Abatem o gasto na categoria da compra e não são receita. Crédito de parcelamento não é receita nem estorno. |
+| **Estornos** | Abatem o gasto na categoria da compra e não são receita. Crédito de parcelamento não é receita nem estorno. No Sandbox, que marca toda compra do cartão como crédito, só estorno, reembolso ou devolução contam como crédito. |
 | **Pagamento de dívida** | Só o que saiu da conta abate a reserva. Parcela lançada no cartão não é pagamento. |
 | **Investimentos** | Aplicar em CDB, RDB ou caixinha não é gasto, e resgatar não é receita. |
 | **Limite diário** | Respeita saldo após reservas, orçamento restante e dias restantes do mês. |
@@ -197,7 +197,7 @@ O MVP **não usa blockchain nem contratos inteligentes**, por decisão de projet
 
 1. **Natureza do problema.** O Quitanda lê e calcula dados já registrados pelos bancos. Não há transferência de valor, liquidação nem ativo a tokenizar, que é onde DREX e tokenização agregam.
 2. **Origem da confiança.** O dado vem da instituição detentora e do consentimento do Open Finance, arranjo regulado pelo Banco Central. Uma DLT não aumentaria essa confiança.
-3. **LGPD.** Gravar dado pessoal financeiro numa cadeia imutável conflitaria com o direito de eliminação do art. 18.
+3. **LGPD.** Gravar dado pessoal financeiro em uma cadeia imutável conflitaria com o direito de eliminação do art. 18.
 
 O requisito mais próximo de uma DLT é a **trilha de auditoria imutável**. Com iniciação de pagamento no futuro, a liquidação via DREX seria o caminho natural.
 
@@ -353,7 +353,7 @@ cd app
 npm run demo
 ```
 
-Abre http://localhost:5174/ com banco próprio. Em **Conectar banco** aparecem só instituições fictícias: escolha **Sandbox**, use o usuário `user-ok` e a senha `password-ok`. Num servidor, o mesmo modo exige `QUITANDA_DEMO=true` no ambiente e `VITE_QUITANDA_DEMO=1` no build.
+Abre http://localhost:5174/ com banco próprio. Em **Conectar banco** aparecem só instituições fictícias: escolha **Sandbox**, use o usuário `user-ok` e a senha `password-ok`. Em um servidor, o mesmo modo exige `QUITANDA_DEMO=true` no ambiente e `VITE_QUITANDA_DEMO=1` no build.
 
 ### Variáveis da integração bancária
 
@@ -379,7 +379,7 @@ npm run format:check
 
 | Verificação | Situação |
 | --- | --- |
-| Testes automatizados | 116 no total: 115 aprovados e 1 opcional, que depende de um extrato real |
+| Testes automatizados | 117 no total: 116 aprovados e 1 opcional, que depende de um extrato real |
 | Cenários de navegador | 24 declarados, executados com `npm run test:e2e` |
 | Roteiro manual | QA-01 a QA-14 no DAS |
 
@@ -401,7 +401,7 @@ A meta de 500 ms no p95 foi atendida até **50 requisições por segundo**. O te
 
 | Documento | Conteúdo |
 | --- | --- |
-| [DAS do Projeto v1.18 (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.18.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
+| [DAS do Projeto v1.19 (PDF)](docs/das/Quitanda%20-%20DAS%20do%20Projeto%20v1.19.pdf) | Requisitos, arquitetura, diagramas UML, decisões, riscos e roteiro de testes. |
 | [Fonte do DAS](docs/das/main.tex) | LaTeX do documento. |
 | [Arquitetura e decisões](docs/architecture.md) | Visão técnica do código. |
 | [Open Finance](docs/open-finance.md) | Configuração, segurança e limites da integração. |

@@ -5,7 +5,7 @@
 \tipodocumento{Documento de Arquitetura de Software: Projeto}
 \titulo{Quitanda}
 \subtitulo{Organização financeira pessoal e do casal via Open Finance}
-\versao{Versão 1.18}
+\versao{Versão 1.19}
 \datacapa{Novembro de 2026}
 \campo{DISCIPLINA}{Tecnologia Bancária (ECP6NA)}
 \campo{PROFESSOR}{Jefferson Fernando dos Santos Ferreira}
@@ -59,7 +59,7 @@ Objetivos específicos:
 % ===========================================================================
 \section{Visão geral da solução}
 
-O \textbf{Quitanda} é uma aplicação de organização financeira pessoal e do casal. A pessoa conecta o banco pelo Open Finance, autoriza o compartilhamento no app da própria instituição e passa a ver, numa só tela, saldo, fatura, contas a pagar, orçamento do mês e limite diário estimado. Registros pessoais ficam na Minha banca; os comuns, na Nossa banca, compartilhada por convite.
+O \textbf{Quitanda} é uma aplicação de organização financeira pessoal e do casal. A pessoa conecta o banco pelo Open Finance, autoriza o compartilhamento no app da própria instituição e passa a ver, em uma só tela, saldo, fatura, contas a pagar, orçamento do mês e limite diário estimado. Registros pessoais ficam na Minha banca; os comuns, na Nossa banca, compartilhada por convite.
 
 \subsection{Jornadas cobertas}
 
@@ -145,10 +145,10 @@ O MVP não usa blockchain nem contratos inteligentes. A decisão considerou trê
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{Natureza do problema.} O Quitanda lê e calcula sobre dados já registrados pelas instituições. Não há transferência de valor, liquidação nem ativo a tokenizar, que é onde DREX e tokenização agregam.
   \item \textbf{Origem da confiança.} A confiança no dado vem da instituição detentora e do consentimento do Open Finance, arranjo regulado pelo Banco Central. Uma DLT não aumentaria essa confiança.
-  \item \textbf{LGPD.} O direito de eliminação (art.~18) conflita com gravar dado pessoal financeiro numa cadeia imutável.
+  \item \textbf{LGPD.} O direito de eliminação (art.~18) conflita com gravar dado pessoal financeiro em uma cadeia imutável.
 \end{itemize}
 
-A lógica de negócio fica no domínio compartilhado (Seção~\ref{sec:decisoes}), centralizada e testada sem HTTP nem banco de dados. O requisito mais próximo de uma DLT é a trilha de auditoria imutável do consentimento (RF07, RNF06), hoje protegida pelo próprio banco de dados. O ponto de extensão previsto é ancorar periodicamente o hash dessa trilha numa rede permissionada, como prova de que o histórico não foi reescrito, sem levar dado pessoal para a cadeia. Num cenário futuro com iniciação de pagamento, a liquidação via DREX seria o caminho natural.
+A lógica de negócio fica no domínio compartilhado (Seção~\ref{sec:decisoes}), centralizada e testada sem HTTP nem banco de dados. O requisito mais próximo de uma DLT é a trilha de auditoria imutável do consentimento (RF07, RNF06), hoje protegida pelo próprio banco de dados. O ponto de extensão previsto é ancorar periodicamente o hash dessa trilha em uma rede permissionada, como prova de que o histórico não foi reescrito, sem levar dado pessoal para a cadeia. Em um cenário futuro com iniciação de pagamento, a liquidação via DREX seria o caminho natural.
 
 \textbf{Contrato previsto (desenho, não implementado).} A Tabela~\ref{tab:ancora} descreve como essa extensão seria estruturada. Nenhum contrato foi escrito, compilado ou implantado no MVP.
 
@@ -252,7 +252,7 @@ Fase 3 & Contrato da API do provedor (cursor, conexão, validade e escopo do con
 RF01 & A pessoa deve se autenticar antes de qualquer operação, por senha (12 a 128 caracteres) ou por passkey, com sessão persistida no servidor. \\
 RF02 & O sistema deve separar registros pessoais (Minha banca) e compartilhados (Nossa banca), com convite de uso único válido por sete dias. \\
 RF03 & A conexão bancária deve ocorrer por Open Finance, com consentimento no app da instituição e confirmação explícita na Quitanda (instituição, dados lidos, validade e finalidade) antes da ativação; recusar revoga o consentimento sem importar dados. A aplicação nunca coleta credenciais bancárias. \\
-RF04 & O sistema deve oferecer painel de consentimentos com instituição, data de concessão, validade, escopo autorizado e situação, avisando quando faltarem até 30 dias para o vencimento. \\
+RF04 & O sistema deve oferecer painel de consentimentos com instituição, data de concessão, validade, escopo autorizado e situação, avisando quando faltarem até 30 dias para o vencimento. Quando o provedor não informa validade (conexão fora do Open Finance regulado, como o Sandbox e o MeuPluggy), o painel mostra ``Sem prazo (Sandbox)'' ou ``Sem prazo definido''. \\
 RF05 & Ao vencer a validade, o sistema deve marcar a conexão como vencida, deixar de consultar o banco, registrar o evento e, se a preferência ``Apagar dados quando o consentimento vencer'' estiver ligada (padrão), apagar os dados importados daquela conexão. \\
 RF06 & A pessoa deve poder desconectar o banco a qualquer momento, revogando o consentimento no provedor. Contas, cartão e lançamentos importados são apagados por padrão; mantê-los exige escolha explícita, a conexão aparece como encerrada e os dados podem ser apagados depois. \\
 RF07 & Todo acesso a dado bancário deve gerar registro em trilha de auditoria com instituição, escopo, resultado e data, consultável na tela Histórico de acessos. \\
@@ -284,7 +284,7 @@ RNF04 & Segurança & Alterações aceitas só da própria origem; tamanho de req
 RNF05 & Privacidade & Minimização: sem senha bancária, cartão só com os quatro últimos dígitos, arquivos lidos no navegador e não armazenados. \\
 RNF06 & Conformidade & Trilha de auditoria imutável, protegida no próprio banco de dados contra alteração e exclusão, cobrindo concessão, consulta, revogação, vencimento, dados apagados e tentativa negada, sem valores nem descrições. \\
 RNF07 & Disponibilidade & Contêiner com verificação de saúde e reinício automático; sincronização tudo ou nada, sem gravação parcial. \\
-RNF08 & Custo e usabilidade & Executa num servidor pequeno; navegação adaptada ao celular, login por biometria e tema claro, escuro ou do sistema, escolhido já na tela de entrada. \\
+RNF08 & Custo e usabilidade & Executa em um servidor pequeno; navegação adaptada ao celular, login por biometria e tema claro, escuro ou do sistema, escolhido já na tela de entrada. \\
 RNF09 & Manutenibilidade & Regras de domínio sem dependência de HTTP, interface ou banco; o mesmo código de API roda em servidor próprio e, como alternativa, no Cloudflare. \\
 RNF10 & Desempenho & Respostas da API em até 500 ms no percentil 95, sem contar o tempo do agregador. Medido na instância publicada: cerca de 300 ms em 20 requisições, descontado o estabelecimento da conexão. \\
 \bottomrule
@@ -322,7 +322,7 @@ RNF09 & Figura~\ref{fig:camadas} (camadas) & Domínio compartilhado, adaptador d
 % ===========================================================================
 \section{Arquitetura em camadas}
 
-O domínio não conhece infraestrutura. As regras financeiras (saldo, limite diário, parcelas, plano de quitação, boleto, chave do estabelecimento) ficam num módulo compartilhado, sem dependência de HTTP, interface ou banco de dados, e são usadas tanto pela API quanto pelas telas. O acesso a dados passa por uma interface pequena; no servidor próprio, um adaptador a implementa sobre SQLite. Por isso a mesma API roda no servidor próprio ou, como alternativa, na Cloudflare, sem mudar regra de negócio (Figura~\ref{fig:camadas}).
+O domínio não conhece infraestrutura. As regras financeiras (saldo, limite diário, parcelas, plano de quitação, boleto, chave do estabelecimento) ficam em um módulo compartilhado, sem dependência de HTTP, interface ou banco de dados, e são usadas tanto pela API quanto pelas telas. O acesso a dados passa por uma interface pequena; no servidor próprio, um adaptador a implementa sobre SQLite. Por isso a mesma API roda no servidor próprio ou, como alternativa, na Cloudflare, sem mudar regra de negócio (Figura~\ref{fig:camadas}).
 
 \begin{figure}[H]
 \centering
@@ -355,7 +355,7 @@ O redirecionamento tracejado é o único ponto em que a pessoa interage diretame
 % ===========================================================================
 \section{Diagrama de implantação}
 
-O Quitanda roda em servidor próprio, numa imagem de contêiner que reúne a API, a interface web, as migrações do banco, o agendamento da sincronização e o backup. O acesso público é feito só por HTTPS. O banco de dados fica no próprio servidor. A instância atual, em modo demonstração, está em \url{https://demo.minhaquitanda.com.br}. Cloudflare Workers com D1 continua suportado pelo código como alternativa. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
+O Quitanda roda em servidor próprio, em uma imagem de contêiner que reúne a API, a interface web, as migrações do banco, o agendamento da sincronização e o backup. O acesso público é feito só por HTTPS. O banco de dados fica no próprio servidor. A instância atual, em modo demonstração, está em \url{https://demo.minhaquitanda.com.br}. Cloudflare Workers com D1 continua suportado pelo código como alternativa. Em qualquer caso, só o servidor fala com a API da Pluggy (Figura~\ref{fig:implantacao}).
 
 \begin{figure}[H]
 \centering
@@ -402,7 +402,7 @@ A trilha registra concessão, cada consulta com resultado, revogação, vencimen
 \section{Sincronização de conta e cartão (diagrama de sequência)}
 \label{sec:sincronizacao}
 
-A sincronização reserva a conexão para evitar execuções simultâneas, lê a conexão no provedor e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali e, com a preferência ligada, apaga os dados importados daquela conexão. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo num único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, primeiro as pessoais e depois as da Nossa banca, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
+A sincronização reserva a conexão para evitar execuções simultâneas, lê a conexão no provedor e atualiza validade e escopo do consentimento. Se o consentimento venceu, para ali e, com a preferência ligada, apaga os dados importados daquela conexão. Caso contrário, baixa todas as páginas dos últimos 120 dias antes de gravar e aplica tudo em um único lote atômico. Acima de 500 transações nada é aplicado. No cartão, monta a fatura aberta e as faturas futuras, leva as parcelas a partir da segunda para a data da fatura do mês e descarta o pendente que já aparece lançado. No Sandbox do agregador, toda compra do cartão chega marcada como crédito; por isso, ali só descrições de estorno, reembolso ou devolução entram como crédito. Nas conexões reais vale o tipo informado pelo banco. Ao final, cada débito de mesmo valor de uma conta a pagar, até 15 dias do vencimento, marca essa conta como paga, primeiro as pessoais e depois as da Nossa banca, e a consulta é registrada na trilha com o resultado e as quantidades, sem valores (Figura~\ref{fig:sincronizacao}).
 
 \begin{figure}[H]
 \centering
@@ -546,7 +546,7 @@ Registros do servidor & Falhas de sincronização não registram dado bancário.
 \small Revogar antes de excluir a conta & \small Apagar localmente e revogar depois & \small Se o agregador falhar, nada é apagado e nenhum consentimento fica ativo sem dono no Quitanda. \\
 \small Sessão opaca e revogável, 12 horas sem uso e teto de 7 dias & \small JWT de curta duração & \small Um token aleatório com hash no banco pode ser encerrado na hora (saída, troca de senha, exclusão de conta); um JWT vale até expirar. O prazo curto sem uso limita o risco de um aparelho esquecido aberto. \\
 \small Cifragem em repouso no volume, com chave externa & \small Cifrar campos com chave no mesmo servidor & \small Com a chave no mesmo servidor, quem acessa o servidor acessa a chave; cifrar campos ainda impediria buscas e deduplicação. A proteção efetiva vem com o volume cifrado e a chave em serviço próprio, previstos na migração e na participação direta. \\
-\small Sem DLT nem contratos inteligentes no MVP & \small Registrar consentimento ou lançamentos numa blockchain & \small Não há transferência de valor nem ativo a tokenizar; a confiança vem do Open Finance regulado; dado pessoal em cadeia imutável conflita com a eliminação da LGPD. A âncora do hash da trilha de auditoria fica como extensão (Seção~\ref{sec:dlt}). \\
+\small Sem DLT nem contratos inteligentes no MVP & \small Registrar consentimento ou lançamentos em uma blockchain & \small Não há transferência de valor nem ativo a tokenizar; a confiança vem do Open Finance regulado; dado pessoal em cadeia imutável conflita com a eliminação da LGPD. A âncora do hash da trilha de auditoria fica como extensão (Seção~\ref{sec:dlt}). \\
 \small Duas formas de pagar, com faturas como padrão & \small Só dividir a dívida pela reserva mensal & \small O saldo do cartão já inclui as parcelas futuras, mas o dinheiro sai conforme o calendário das faturas; antecipar é uma decisão da pessoa e depende do banco. \\
 \end{longtable}
 
@@ -606,7 +606,7 @@ Cloudflare (alternativa) & Suportado pelo código, sem instância publicada. \\
 
 \subsection{Migrações automáticas}
 
-O esquema evolui por migrações numeradas, todas aditivas depois da inicial. Na subida, a aplicação aplica as pendentes, cada uma numa transação, sem intervenção manual e sem substituir dados existentes.
+O esquema evolui por migrações numeradas, todas aditivas depois da inicial. Na subida, a aplicação aplica as pendentes, cada uma em uma transação, sem intervenção manual e sem substituir dados existentes.
 
 \subsection{Agendamento e backups}
 
@@ -615,7 +615,7 @@ A sincronização periódica consulta, a cada execução, a conexão atualizada 
 % ===========================================================================
 \section{Qualidade e testes}
 
-A suíte automatizada tem 116 testes: 115 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
+A suíte automatizada tem 117 testes: 116 aprovados, nenhuma falha e 1 opcional, que depende de um extrato real e não roda por padrão. Os testes de consentimento cobrem validade e escopo gravados, ativação recusada sem confirmação, consentimento vencido sem consulta ao banco, apagamento manual e automático dos dados da conexão e a recusa do banco em alterar ou apagar a trilha de auditoria. Os de sessão cobrem o encerramento após 12 horas sem uso, a renovação durante o uso e o teto de 7 dias. A Figura~\ref{fig:testes} mostra a distribuição por área. Há ainda 24 cenários de navegador que complementam a suíte.
 
 \begin{figure}[H]
 \centering
@@ -760,8 +760,8 @@ Casos executáveis na instância de demonstração por quem não leu o código; 
 \casoqa{QA-09}{Painel de consentimento}
   {QA-01 concluído.}
   {\item Abrir \emph{Ajustes} e localizar a conexão do Pluggy Bank.}
-  {Mostra \emph{Autorizado em}, \emph{Válido até} (com aviso ``vence em N dia(s)'' se faltarem até 30 dias) e a lista \emph{Dados autorizados}, por exemplo ``Contas e saldos'', ``Cartões de crédito'', ``Transações''.}
-  {Network: \texttt{GET /api/banking/connections} com validade e escopo preenchidos.}
+  {Mostra \emph{Autorizado em}, \emph{Válido até} (no Pluggy Bank, ``Sem prazo (Sandbox)'', porque o agregador não informa validade fora do Open Finance regulado; com data, aviso ``vence em N dia(s)'' se faltarem até 30 dias) e a lista \emph{Dados autorizados}, por exemplo ``Contas e saldos'', ``Cartões de crédito'', ``Transações''.}
+  {Network: \texttt{GET /api/banking/connections} com escopo preenchido; no Sandbox, \texttt{consent\_expires\_at} nulo.}
   {Conta do QA-01.}
 
 \casoqa{QA-10}{Histórico de acessos}
