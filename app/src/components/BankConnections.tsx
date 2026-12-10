@@ -38,17 +38,19 @@ function ConsentDetails({ connection }: { connection: BankConnection }) {
           <dt>Autorizado em</dt>
           <dd>{granted ?? 'Não informado'}</dd>
         </div>
-        <div>
-          <dt>Válido até</dt>
-          <dd>
-            {expires ?? 'Não informado pelo banco'}
-            {days !== null && (
-              <small>
-                {expired ? ' · vencido' : days <= 30 ? ` · vence em ${days} dia(s)` : ''}
-              </small>
-            )}
-          </dd>
-        </div>
+        {expires && (
+          <div>
+            <dt>Válido até</dt>
+            <dd>
+              {expires}
+              {days !== null && (
+                <small>
+                  {expired ? ' · vencido' : days <= 30 ? ` · vence em ${days} dia(s)` : ''}
+                </small>
+              )}
+            </dd>
+          </div>
+        )}
       </dl>
       {!!connection.products?.length && (
         <ul className="bank-scope" aria-label="Dados autorizados">

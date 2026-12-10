@@ -101,12 +101,14 @@ const synced = (type: string, currency: string) =>
 /**
  * On a card, bill payments are skipped (the checking account already records them as Dívidas) and
  * pending purchases are kept, flagged, so they count before the merchant confirms them.
+ * Pluggy Sandbox labels every card purchase CREDIT, so there only refund descriptions are credits.
  */
 export function normalizeTransaction(
   row: PluggyTransaction,
   from: string,
   to: string,
   card = false,
+  sandbox = false,
 ) {
   const pending = card && row.status === 'PENDING'
   if ((row.status !== 'POSTED' && !pending) || row.currencyCode !== 'BRL') return null
@@ -126,7 +128,10 @@ export function normalizeTransaction(
   return {
     date,
     amount,
-    kind: row.type === 'DEBIT' ? ('expense' as const) : ('income' as const),
+    kind:
+      row.type === 'DEBIT' || (card && sandbox && !/estorno|reembolso|devolu/i.test(row.description))
+        ? ('expense' as const)
+        : ('income' as const),
     description: row.description.trim().slice(0, 160),
     key: row.providerId ? `provider:${row.providerId}` : `id:${row.id}`,
     providerCategory: typeof row.category === 'string' ? row.category.slice(0, 80) : undefined,
@@ -468,7 +473,9 @@ export async function syncConnection(
         ? await client.getTransactions(account.id, from, to)
         : []
       const transactions = raw
-        .map((row) => normalizeTransaction(row, from, to, account.type === 'CREDIT'))
+        .map((row) =>
+          normalizeTransaction(row, from, to, account.type === 'CREDIT', item.connector.isSandbox),
+        )
         .filter((row) => row !== null)
       count += transactions.length
       if (count > 500)

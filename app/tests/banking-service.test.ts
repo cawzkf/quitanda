@@ -20,7 +20,7 @@ registerHooks({
     }
   },
 })
-const { categoryFor, checkItem, ownedConnection, syncConnection } =
+const { categoryFor, checkItem, normalizeTransaction, ownedConnection, syncConnection } =
   await import('../worker/banking/service.ts')
 const { D1FinanceRepository } = await import('../worker/repositories/D1FinanceRepository.ts')
 const { todayInManaus } = await import('../shared/finance.ts')
@@ -831,6 +831,34 @@ test('MeuPluggy: lista de e-mails restringe; sem lista libera; demonstração nu
 
   // Assert
   assert.deepEqual([owner, unconfirmed, friend, local, demoMode], [true, false, false, true, false])
+})
+
+test('Sandbox: compra no cartão marcada CREDIT entra como gasto; estorno e produção seguem o tipo', () => {
+  // Arrange
+  const row = (description: string, type = 'CREDIT', amount = -55.9) =>
+    ({
+      id: description,
+      description,
+      date: '2026-12-01T03:00:00.000Z',
+      type,
+      status: 'POSTED',
+      amount,
+      currencyCode: 'BRL',
+    }) as never
+  const kind = (value: unknown, card: boolean, sandbox: boolean) =>
+    normalizeTransaction(value as never, '2026-11-01', '2026-12-31', card, sandbox)?.kind
+
+  // Act
+  const kinds = [
+    kind(row('NETFLIX.COM'), true, true),
+    kind(row('Estorno de Uber Trip'), true, true),
+    kind(row('NETFLIX.COM'), true, false),
+    kind(row('Recebimento', 'CREDIT', 1500), false, true),
+    kind(row('Mercado', 'DEBIT', 120.5), true, false),
+  ]
+
+  // Assert
+  assert.deepEqual(kinds, ['expense', 'income', 'income', 'income', 'expense'])
 })
 
 test('estabelecimento: chave ignora prefixo do banco, parcela, acento e pontuação', async () => {
