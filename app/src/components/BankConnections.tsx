@@ -23,7 +23,13 @@ import './banking.css'
 const isDemo = import.meta.env.VITE_QUITANDA_DEMO === '1'
 
 /** Consent panel row: when it was granted, until when it is valid and which data it covers. */
-function ConsentDetails({ connection }: { connection: BankConnection }) {
+function ConsentDetails({
+  connection,
+  sandbox,
+}: {
+  connection: BankConnection
+  sandbox: boolean
+}) {
   const granted = shortDate(connection.consent_granted_at ?? connection.created_at)
   const expires = shortDate(connection.consent_expires_at)
   const days = consentDaysLeft(connection.consent_expires_at)
@@ -38,19 +44,17 @@ function ConsentDetails({ connection }: { connection: BankConnection }) {
           <dt>Autorizado em</dt>
           <dd>{granted ?? 'Não informado'}</dd>
         </div>
-        {expires && (
-          <div>
-            <dt>Válido até</dt>
-            <dd>
-              {expires}
-              {days !== null && (
-                <small>
-                  {expired ? ' · vencido' : days <= 30 ? ` · vence em ${days} dia(s)` : ''}
-                </small>
-              )}
-            </dd>
-          </div>
-        )}
+        <div>
+          <dt>Válido até</dt>
+          <dd>
+            {expires ?? (sandbox ? 'Sem prazo (Sandbox)' : 'Sem prazo definido')}
+            {days !== null && (
+              <small>
+                {expired ? ' · vencido' : days <= 30 ? ` · vence em ${days} dia(s)` : ''}
+              </small>
+            )}
+          </dd>
+        </div>
       </dl>
       {!!connection.products?.length && (
         <ul className="bank-scope" aria-label="Dados autorizados">
@@ -382,7 +386,7 @@ export function BankConnections({ onImport }: { onImport: () => void }) {
               {bankStatusLabel(connection.status)}
             </span>
           </div>
-          <ConsentDetails connection={connection} />
+          <ConsentDetails connection={connection} sandbox={!!status?.sandbox} />
           {!!connection.accounts.length && <AccountList accounts={connection.accounts} />}
           {bankNeedsAuthorization(connection.status) && (
             <p className="bank-detail-copy">
